@@ -420,3 +420,35 @@
   color: #8B211D;
   font-weight: 700;
 }
+
+
+/* MISSION ACTIONS */
+
+.my-mission-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.volunteer-release-button {
+  width: 100%;
+  padding: 14px;
+  border: 2px solid var(--sun-red);
+  background: transparent;
+  color: var(--sun-red);
+  font-weight: 900;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.volunteer-release-button:hover:not(:disabled) {
+  background: var(--sun-red);
+  color: white;
+}
+
+.volunteer-release-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+

@@ -12,7 +12,11 @@ import {
     CheckCircle2,
     AlertCircle
 } from 'lucide-react'
-import { claimTask } from '../services/taskClaims'
+import {
+    claimTask,
+    completeTask,
+    releaseTask
+} from '../services/taskClaims'
 import { auth } from '../firebase'
 import './VolunteerDashboard.css'
 
@@ -52,6 +56,7 @@ export default function VolunteerDashboard({
     const [selectedTask, setSelectedTask] = useState(null)
     const [claiming, setClaiming] = useState(false)
     const [claimError, setClaimError] = useState('')
+    const [missionAction, setMissionAction] = useState(null)
 
     const availableTasks = tasks
         .filter(task => task.active === true && task.status === 'available')
@@ -85,6 +90,42 @@ export default function VolunteerDashboard({
             setClaiming(false)
         }
     }
+
+
+    async function handleMissionAction(action) {
+        if (!selectedTask || missionAction || claiming) return
+
+        const completing = action === 'complete'
+
+        const confirmed = window.confirm(
+            completing
+                ? `Have you finished "${selectedTask.title}"?`
+                : `Release "${selectedTask.title}" so another volunteer can claim it?`
+        )
+
+        if (!confirmed) return
+
+        setMissionAction(action)
+        setClaimError('')
+
+        try {
+            if (completing) {
+                await completeTask(selectedTask.id)
+            } else {
+                await releaseTask(selectedTask.id)
+            }
+
+            setSelectedTask(null)
+        } catch (error) {
+            console.error('Mission action failed:', error)
+            setClaimError(
+                error.message || 'Unable to update this mission.'
+            )
+        } finally {
+            setMissionAction(null)
+        }
+    }
+
 
     return (
         <main className="volunteer-app">
@@ -181,7 +222,10 @@ export default function VolunteerDashboard({
                                         <button
                                             type="button"
                                             className="volunteer-view-button"
-                                            onClick={() => setSelectedTask(task)}
+                                            onClick={() => {
+                                                setClaimError('')
+                                                setSelectedTask(task)
+                                            }}
                                         >
                                             VIEW MY MISSION
                                         </button>
@@ -312,16 +356,47 @@ export default function VolunteerDashboard({
 
                         {selectedTask.status === 'in-progress' &&
                             selectedTask.assignedTo === auth.currentUser?.uid ? (
-                            <div className="my-mission-confirmation">
-                                <CheckCircle2 size={22} />
-                                <div>
-                                    <strong>MISSION CLAIMED!</strong>
-                                    <p>
-                                        This mission is assigned to you.
-                                        Check the instructions above and get to work!
-                                    </p>
+
+                            <>
+                                <div className="my-mission-confirmation">
+                                    <CheckCircle2 size={22} />
+                                    <div>
+                                        <strong>MISSION CLAIMED!</strong>
+                                        <p>This mission is assigned to you.</p>
+                                    </div>
                                 </div>
-                            </div>
+
+                                {claimError && (
+                                    <p role="alert" className="volunteer-claim-error">
+                                        {claimError}
+                                    </p>
+                                )}
+
+                                <div className="my-mission-actions">
+                                    <button
+                                        type="button"
+                                        className="volunteer-claim-button"
+                                        disabled={Boolean(missionAction)}
+                                        onClick={() => handleMissionAction('complete')}
+                                    >
+                                        {missionAction === 'complete'
+                                            ? 'COMPLETING...'
+                                            : 'COMPLETE MISSION'}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="volunteer-release-button"
+                                        disabled={Boolean(missionAction)}
+                                        onClick={() => handleMissionAction('release')}
+                                    >
+                                        {missionAction === 'release'
+                                            ? 'RELEASING...'
+                                            : 'RELEASE MISSION'}
+                                    </button>
+                                </div>
+                            </>
+
                         ) : selectedTask.status === 'available' &&
                             selectedTask.active === true ? (
                             <>
