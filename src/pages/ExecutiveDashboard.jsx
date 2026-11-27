@@ -20,6 +20,7 @@ import { collection, onSnapshot } from 'firebase/firestore'
 import AddTaskModal from '../components/AddTaskModal'
 import TasksPage from './TasksPage'
 import VolunteerDashboard from './VolunteerDashboard'
+import ActivityPage from './ActivityPage'
 import './ExecutiveDashboard.css'
 
 
@@ -44,6 +45,7 @@ export default function ExecutiveDashboard({ profile }) {
     const [showAddTask, setShowAddTask] = useState(false)
     const [editingTask, setEditingTask] = useState(null)
     const [volunteerPreview, setVolunteerPreview] = useState(false)
+    const [crewNames, setCrewNames] = useState({})
 
 
     function openAddTask() {
@@ -85,8 +87,32 @@ export default function ExecutiveDashboard({ profile }) {
         return () => unsubscribe()
     }, [])
 
-    const activeTasks = tasks.filter(task => task.active === true)
 
+    useEffect(() => {
+        const unsubscribe = onSnapshot(
+            collection(db, 'users'),
+            snapshot => {
+                const names = {}
+
+                snapshot.docs.forEach(document => {
+                    const data = document.data()
+
+                    names[document.id] =
+                        data.displayName || 'Unnamed crew member'
+                })
+
+                setCrewNames(names)
+            },
+            error => {
+                console.error('Crew lookup failed:', error)
+            }
+        )
+
+        return () => unsubscribe()
+    }, [])
+
+
+    const activeTasks = tasks.filter(task => task.active === true)
 
 
     const available = activeTasks.filter(
@@ -311,7 +337,7 @@ export default function ExecutiveDashboard({ profile }) {
                                                 <p>
                                                     {task.category}
                                                     {task.assignedTo &&
-                                                        ` · ${task.assignedTo}`}
+                                                        ` · ${crewNames[task.assignedTo] || 'Unknown crew member'}`}
                                                 </p>
                                             </div>
 
@@ -324,6 +350,7 @@ export default function ExecutiveDashboard({ profile }) {
                             </div>
                         </section>
                     </>
+
                 ) : activePage === 'Tasks' ? (
 
                     <TasksPage
@@ -332,8 +359,13 @@ export default function ExecutiveDashboard({ profile }) {
                         onEditTask={openEditTask}
                     />
 
+                ) : activePage === 'Activity' ? (
+
+                    <ActivityPage crewNames={crewNames} />
+
                 ) : (
                     <section className="placeholder-panel">
+
                         <h3>{activePage.toUpperCase()}</h3>
                         <p>This section is coming next.</p>
                     </section>
