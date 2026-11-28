@@ -1,5 +1,4 @@
-
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
     Droplets,
     Egg,
@@ -18,6 +17,8 @@ import {
     releaseTask
 } from '../services/taskClaims'
 import { auth } from '../firebase'
+import { resetRecurringTask } from '../services/taskScheduling'
+import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import './VolunteerDashboard.css'
 
 const categories = [
@@ -70,6 +71,86 @@ export default function VolunteerDashboard({
             task.assignedTo === auth.currentUser?.uid
         )
         .sort((a, b) => a.title.localeCompare(b.title))
+
+
+    const upcomingMissions = tasks
+        .filter(task =>
+            task.active === true &&
+            task.status === 'completed' &&
+            ['daily', 'rolling'].includes(
+                task.recurrence?.type
+            )
+        )
+        .sort((a, b) => {
+            const aTime =
+                a.nextAvailableAt?.toMillis?.() ?? Infinity
+
+            const bTime =
+                b.nextAvailableAt?.toMillis?.() ?? Infinity
+
+            if (aTime === bTime) {
+                return a.title.localeCompare(b.title)
+            }
+
+            return aTime - bTime
+        })
+
+
+
+    useEffect(() => {
+        let running = false
+        let cancelled = false
+
+        async function checkDueMissions() {
+            if (running || cancelled) return
+            if (!auth.currentUser) return
+
+            running = true
+
+            try {
+                const now = Date.now()
+
+                const dueTasks = tasks.filter(task =>
+                    task.active === true &&
+                    task.status === 'completed' &&
+                    ['daily', 'rolling'].includes(
+                        task.recurrence?.type
+                    ) &&
+                    typeof task.nextAvailableAt?.toMillis === 'function' &&
+                    task.nextAvailableAt.toMillis() <= now
+                )
+
+                for (const task of dueTasks) {
+                    if (cancelled) break
+
+                    try {
+                        await resetRecurringTask(task.id)
+                    } catch (error) {
+                        console.error(
+                            'Unable to reopen mission:',
+                            task.title,
+                            error
+                        )
+                    }
+                }
+            } finally {
+                running = false
+            }
+        }
+
+        checkDueMissions()
+
+        const interval = setInterval(
+            checkDueMissions,
+            60000
+        )
+
+        return () => {
+            cancelled = true
+            clearInterval(interval)
+        }
+    }, [tasks])
+
 
 
     async function handleClaimTask() {
@@ -306,10 +387,83 @@ export default function VolunteerDashboard({
                             })
                         )}
                     </div>
+
                 </section>
+
+                <section
+                    className="volunteer-upcoming"
+                    aria-labelledby="upcoming-missions-title"
+                >
+                    <div className="volunteer-board-heading">
+                        <div>
+                            <span>PLAN YOUR NEXT MISSION</span>
+                            <h3 id="upcoming-missions-title">
+                                COMING UP
+                            </h3>
+                        </div>
+
+                        <strong>
+                            {upcomingMissions.length} UPCOMING
+                        </strong>
+                    </div>
+
+                    <p className="volunteer-upcoming-description">
+                        These recurring missions will become
+                        available again after their scheduled reset.
+                    </p>
+
+                    {upcomingMissions.length === 0 ? (
+                        <div className="volunteer-upcoming-empty">
+                            <Clock3 size={24} />
+                            <p>No upcoming missions right now.</p>
+                        </div>
+                    ) : (
+                        <div className="volunteer-task-grid">
+                            {upcomingMissions.map(task => {
+                                const { Icon, color } =
+                                    getAppearance(task.category)
+
+                                return (
+                                    <article
+                                        className="volunteer-task-card upcoming-mission-card"
+                                        key={task.id}
+                                    >
+                                        <div
+                                            className={`volunteer-task-icon ${color}`}
+                                        >
+                                            <Icon size={27} />
+                                        </div>
+
+                                        <span className="volunteer-task-category">
+                                            {task.category || 'Other'}
+                                        </span>
+
+                                        <h4>{task.title}</h4>
+
+                                        <div className="volunteer-task-details">
+                                            <span>
+                                                <Clock3 size={16} />
+                                                {task.estimatedMinutes ?? 10} min
+                                            </span>
+
+                                            <span>
+                                                <Hand size={16} />
+                                                {task.difficulty || 'light'} effort
+                                            </span>
+                                        </div>
+
+                                        <RecurrenceIndicator task={task} />
+                                    </article>
+                                )
+                            })}
+                        </div>
+                    )}
+                </section>
+
             </div>
 
             {selectedTask && (
+
                 <div
                     className="volunteer-modal-backdrop"
                     onMouseDown={() => setSelectedTask(null)}

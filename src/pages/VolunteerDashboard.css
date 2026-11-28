@@ -452,3 +452,62 @@
   cursor: not-allowed;
 }
 
+
+
+/* =========================
+   UPCOMING MISSIONS
+========================= */
+
+.volunteer-upcoming {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 3px solid #202020;
+    min-width: 0;
+}
+
+.volunteer-upcoming-description {
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 8px 0 20px;
+}
+
+.upcoming-mission-card {
+    border-top: 5px solid #683F8C;
+}
+
+.upcoming-mission-card .recurrence-indicator {
+    width: 100%;
+    margin-top: 12px;
+}
+
+.volunteer-upcoming-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px;
+    background: #F0EAF6;
+    border: 2px dashed #683F8C;
+    color: #683F8C;
+}
+
+.volunteer-upcoming-empty svg {
+    flex-shrink: 0;
+}
+
+.volunteer-upcoming-empty p {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .volunteer-upcoming {
+        margin-top: 24px;
+        padding-top: 20px;
+    }
+
+    .volunteer-upcoming-description {
+        font-size: 13px;
+    }
+}
+
