@@ -21,6 +21,10 @@ import AddTaskModal from '../components/AddTaskModal'
 import TasksPage from './TasksPage'
 import VolunteerDashboard from './VolunteerDashboard'
 import ActivityPage from './ActivityPage'
+import {
+    scheduleCompletedTask,
+    resetRecurringTask
+} from '../services/taskScheduling'
 import './ExecutiveDashboard.css'
 
 
@@ -110,6 +114,63 @@ export default function ExecutiveDashboard({ profile }) {
 
         return () => unsubscribe()
     }, [])
+
+
+
+    useEffect(() => {
+        let running = false
+        let cancelled = false
+
+        async function checkRecurringMissions() {
+            if (running || cancelled) return
+
+            running = true
+
+            try {
+                const completedTasks = tasks.filter(task =>
+                    task.active === true &&
+                    task.status === 'completed' &&
+                    task.completedAt
+                )
+
+                for (const task of completedTasks) {
+                    if (cancelled) break
+
+                    try {
+                        await scheduleCompletedTask(task.id)
+
+                        if (cancelled) break
+
+                        await resetRecurringTask(task.id)
+                    } catch (error) {
+                        console.error(
+                            'Recurring mission check failed:',
+                            task.title,
+                            error
+                        )
+                    }
+                }
+            } finally {
+                running = false
+            }
+        }
+
+        // Check immediately.
+        checkRecurringMissions()
+
+        // Check again every 60 seconds.
+        const interval = setInterval(
+            checkRecurringMissions,
+            60000
+        )
+
+        return () => {
+            cancelled = true
+            clearInterval(interval)
+        }
+    }, [tasks])
+
+
 
 
     const activeTasks = tasks.filter(task => task.active === true)
