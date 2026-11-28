@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import {
     Search,
@@ -11,6 +10,7 @@ import {
 } from 'lucide-react'
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '../firebase'
+import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import './TasksPage.css'
 
 export default function TasksPage({
@@ -183,13 +183,18 @@ export default function TasksPage({
                                                 : 'One-time'}
                                     </span>
 
+
                                     <span>
                                         Effort: {task.difficulty || 'light'}
                                     </span>
                                 </div>
+
+                                <RecurrenceIndicator task={task} />
+
                             </div>
 
                             <div className="managed-task-actions">
+
 
                                 {!showArchived && (
                                     <button

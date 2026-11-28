@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import {
     LayoutDashboard,
@@ -21,6 +20,7 @@ import AddTaskModal from '../components/AddTaskModal'
 import TasksPage from './TasksPage'
 import VolunteerDashboard from './VolunteerDashboard'
 import ActivityPage from './ActivityPage'
+import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import {
     scheduleCompletedTask,
     resetRecurringTask
@@ -395,12 +395,16 @@ export default function ExecutiveDashboard({ profile }) {
 
                                             <div className="task-info">
                                                 <h4>{task.title}</h4>
+
                                                 <p>
                                                     {task.category}
                                                     {task.assignedTo &&
                                                         ` · ${crewNames[task.assignedTo] || 'Unknown crew member'}`}
                                                 </p>
+
+                                                <RecurrenceIndicator task={task} />
                                             </div>
+
 
                                             <span className={`task-status ${task.status}`}>
                                                 {task.status.replace('-', ' ')}
