@@ -23,7 +23,9 @@ import ActivityPage from './ActivityPage'
 import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import {
     scheduleCompletedTask,
-    resetRecurringTask
+    resetRecurringTask,
+    needsScheduleUpdate,
+    isRecurringTaskDue
 } from '../services/taskScheduling'
 import './ExecutiveDashboard.css'
 
@@ -117,16 +119,20 @@ export default function ExecutiveDashboard({ profile }) {
 
 
 
+
     useEffect(() => {
         let running = false
         let cancelled = false
 
         async function checkRecurringMissions() {
             if (running || cancelled) return
+            if (!auth.currentUser) return
 
             running = true
 
             try {
+                const now = Date.now()
+
                 const completedTasks = tasks.filter(task =>
                     task.active === true &&
                     task.status === 'completed' &&
@@ -137,11 +143,20 @@ export default function ExecutiveDashboard({ profile }) {
                     if (cancelled) break
 
                     try {
-                        await scheduleCompletedTask(task.id)
+                        // Only access Firestore if the
+                        // schedule is missing or outdated.
+                        if (needsScheduleUpdate(task)) {
+                            await scheduleCompletedTask(task.id)
+                            continue
+                        }
 
                         if (cancelled) break
 
-                        await resetRecurringTask(task.id)
+                        // Only attempt a reset when due.
+                        if (isRecurringTaskDue(task, now)) {
+                            await resetRecurringTask(task.id)
+                        }
+
                     } catch (error) {
                         console.error(
                             'Recurring mission check failed:',
@@ -158,7 +173,7 @@ export default function ExecutiveDashboard({ profile }) {
         // Check immediately.
         checkRecurringMissions()
 
-        // Check again every 60 seconds.
+        // Check local task data every 60 seconds.
         const interval = setInterval(
             checkRecurringMissions,
             60000
@@ -169,6 +184,7 @@ export default function ExecutiveDashboard({ profile }) {
             clearInterval(interval)
         }
     }, [tasks])
+
 
 
 

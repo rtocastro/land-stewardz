@@ -17,7 +17,10 @@ import {
     releaseTask
 } from '../services/taskClaims'
 import { auth } from '../firebase'
-import { resetRecurringTask } from '../services/taskScheduling'
+import {
+    resetRecurringTask,
+    isRecurringTaskDue
+} from '../services/taskScheduling'
 import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import './VolunteerDashboard.css'
 
@@ -111,13 +114,7 @@ export default function VolunteerDashboard({
                 const now = Date.now()
 
                 const dueTasks = tasks.filter(task =>
-                    task.active === true &&
-                    task.status === 'completed' &&
-                    ['daily', 'rolling'].includes(
-                        task.recurrence?.type
-                    ) &&
-                    typeof task.nextAvailableAt?.toMillis === 'function' &&
-                    task.nextAvailableAt.toMillis() <= now
+                    isRecurringTaskDue(task, now)
                 )
 
                 for (const task of dueTasks) {

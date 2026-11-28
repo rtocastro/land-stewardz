@@ -130,3 +130,69 @@ export async function resetRecurringTask(taskId) {
     return true
   })
 }
+
+
+export function needsScheduleUpdate(task) {
+  if (
+    task.active !== true ||
+    task.status !== 'completed' ||
+    !task.completedAt
+  ) {
+    return false
+  }
+
+  const expectedDate = getNextAvailableAt(
+    task.recurrence,
+    task.completedAt
+  )
+
+  if (!expectedDate) {
+    return task.nextAvailableAt !== null
+  }
+
+  if (
+    typeof task.nextAvailableAt?.toMillis !== 'function'
+  ) {
+    return true
+  }
+
+  return (
+    task.nextAvailableAt.toMillis() !==
+    expectedDate.getTime()
+  )
+}
+
+
+export function isRecurringTaskDue(
+  task,
+  now = Date.now()
+) {
+  if (
+    task.active !== true ||
+    task.status !== 'completed' ||
+    !task.completedAt
+  ) {
+    return false
+  }
+
+  if (
+    !['daily', 'rolling'].includes(
+      task.recurrence?.type
+    )
+  ) {
+    return false
+  }
+
+  if (
+    typeof task.nextAvailableAt?.toMillis !== 'function'
+  ) {
+    return false
+  }
+
+  if (needsScheduleUpdate(task)) {
+    return false
+  }
+
+  return task.nextAvailableAt.toMillis() <= now
+}
+
