@@ -4,8 +4,10 @@ import {
     collection,
     doc,
     updateDoc,
-    serverTimestamp
+    serverTimestamp,
+    deleteField
 } from 'firebase/firestore'
+
 import { X, Plus } from 'lucide-react'
 import { auth, db } from '../firebase'
 import './AddTaskModal.css'
@@ -95,12 +97,39 @@ export default function AddTaskModal({ onClose, task = null }) {
                 throw new Error('Enter a valid repeat interval.')
             }
 
+
+            let resetHour = null
+            let resetMinute = null
+
+            if (form.recurrenceType === 'daily') {
+                if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.resetTime)) {
+                    throw new Error('Enter a valid daily reset time.')
+                }
+
+                const [hour, minute] = form.resetTime
+                    .split(':')
+                    .map(Number)
+
+
+                if (hour < 3) {
+                    throw new Error(
+                        'Daily reset times must be between 3:00 AM and 11:59 PM.'
+                    )
+                }
+
+                resetHour = hour
+                resetMinute = minute
+
+            }
+
+
             const taskData = {
                 title,
                 category: form.category,
                 instructions: form.instructions.trim(),
                 difficulty: form.difficulty,
                 estimatedMinutes,
+
                 recurrence: {
                     type: form.recurrenceType,
                     repeatEveryHours: form.recurrenceType === 'rolling'
@@ -109,13 +138,21 @@ export default function AddTaskModal({ onClose, task = null }) {
                     resetTime: form.recurrenceType === 'daily'
                         ? form.resetTime
                         : null,
+                    resetHour,
+                    resetMinute,
                     timezone: 'America/Los_Angeles'
                 },
+
                 updatedAt: serverTimestamp()
             }
 
+
             if (isEditing) {
-                await updateDoc(doc(db, 'tasks', task.id), taskData)
+                await updateDoc(doc(db, 'tasks', task.id), {
+                    ...taskData,
+                    nextAvailableAt: deleteField()
+                })
+
             } else {
                 await addDoc(collection(db, 'tasks'), {
                     ...taskData,
@@ -247,14 +284,21 @@ export default function AddTaskModal({ onClose, task = null }) {
                     {form.recurrenceType === 'daily' && (
                         <>
                             <label htmlFor="task-reset">Daily reset time</label>
+
                             <input
                                 id="task-reset"
                                 type="time"
                                 name="resetTime"
+                                min="03:00"
+                                max="23:59"
                                 value={form.resetTime}
                                 onChange={updateField}
                                 required
                             />
+                            <small>
+                                Daily resets: 3:00 AM – 11:59 PM Pacific Time.
+                            </small>
+
                         </>
                     )}
 

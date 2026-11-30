@@ -17,10 +17,14 @@ import {
     releaseTask
 } from '../services/taskClaims'
 import { auth } from '../firebase'
+
 import {
+    scheduleCompletedTask,
     resetRecurringTask,
+    needsScheduleUpdate,
     isRecurringTaskDue
 } from '../services/taskScheduling'
+
 import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import './VolunteerDashboard.css'
 
@@ -100,11 +104,15 @@ export default function VolunteerDashboard({
 
 
 
+
     useEffect(() => {
+        // Executive preview already has its own scheduler.
+        if (onBack) return
+
         let running = false
         let cancelled = false
 
-        async function checkDueMissions() {
+        async function checkRecurringMissions() {
             if (running || cancelled) return
             if (!auth.currentUser) return
 
@@ -113,18 +121,35 @@ export default function VolunteerDashboard({
             try {
                 const now = Date.now()
 
-                const dueTasks = tasks.filter(task =>
-                    isRecurringTaskDue(task, now)
+                const completedTasks = tasks.filter(task =>
+                    task.active === true &&
+                    task.status === 'completed' &&
+                    task.completedAt &&
+                    ['daily', 'rolling'].includes(
+                        task.recurrence?.type
+                    )
                 )
 
-                for (const task of dueTasks) {
+                for (const task of completedTasks) {
                     if (cancelled) break
 
                     try {
-                        await resetRecurringTask(task.id)
+                        // Calculate missing or outdated schedules.
+                        if (needsScheduleUpdate(task)) {
+                            await scheduleCompletedTask(task.id)
+                            continue
+                        }
+
+                        if (cancelled) break
+
+                        // Reopen missions when their reset is due.
+                        if (isRecurringTaskDue(task, now)) {
+                            await resetRecurringTask(task.id)
+                        }
+
                     } catch (error) {
                         console.error(
-                            'Unable to reopen mission:',
+                            'Recurring mission check failed:',
                             task.title,
                             error
                         )
@@ -135,10 +160,10 @@ export default function VolunteerDashboard({
             }
         }
 
-        checkDueMissions()
+        checkRecurringMissions()
 
         const interval = setInterval(
-            checkDueMissions,
+            checkRecurringMissions,
             60000
         )
 
@@ -146,7 +171,8 @@ export default function VolunteerDashboard({
             cancelled = true
             clearInterval(interval)
         }
-    }, [tasks])
+    }, [tasks, onBack])
+
 
 
 
