@@ -1,4 +1,3 @@
-
 :root {
   /* Official Sunbrewed palette */
   --sun-yellow: #F7B01F;
@@ -16,4 +15,76 @@
   --punk-border: #202020;
 
   --shadow-punk: 4px 4px 0 var(--punk-black);
+}
+
+
+/* ========================================
+   LAND STEWARDZ APPEARANCE SYSTEM
+   ======================================== */
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --theme-background: #F5F1E8;
+  --theme-surface: #FFFFFF;
+  --theme-surface-alt: #EAE5DA;
+  --theme-surface-hover: #F0ECE3;
+
+  --theme-text: #202020;
+  --theme-text-secondary: #555555;
+  --theme-text-muted: #666666;
+
+  --theme-border: #202020;
+  --theme-divider: #DDDDDD;
+  --theme-shadow: #202020;
+
+  --theme-input: #FFFFFF;
+  --theme-overlay: rgba(0, 0, 0, 0.55);
+
+  --theme-success-bg: #D8F3E4;
+  --theme-success-text: #00643F;
+
+  --theme-error-bg: #FCE4E4;
+  --theme-error-text: #A52222;
+
+  --theme-accent-text: #202020;
+  --theme-purple-text: #683F8C;
+  --theme-focus: #683F8C;
+  --theme-neutral-badge: #E3E3E3;
+  --theme-neutral-badge-text: #202020;
+  --theme-on-green: #101010;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --theme-background: #171717;
+  --theme-surface: #262626;
+  --theme-surface-alt: #303030;
+  --theme-surface-hover: #383838;
+
+  --theme-text: #F5F1E8;
+  --theme-text-secondary: #CCCCCC;
+  --theme-text-muted: #AAAAAA;
+
+  --theme-border: #777777;
+  --theme-divider: #444444;
+  --theme-shadow: #080808;
+
+  --theme-input: #303030;
+  --theme-overlay: rgba(0, 0, 0, 0.75);
+
+  --theme-success-bg: #163D2C;
+  --theme-success-text: #79E5AB;
+
+  --theme-error-bg: #482020;
+  --theme-error-text: #FFAAAA;
+
+  --theme-accent-text: #202020;
+  --theme-purple-text: #C6A0ED;
+  --theme-focus: #C6A0ED;
+  --theme-neutral-badge: #404040;
+  --theme-neutral-badge-text: #F5F1E8;
+  --theme-on-green: #101010;
 }

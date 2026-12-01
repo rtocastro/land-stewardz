@@ -1,192 +1,207 @@
 
 .crew-page {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--theme-text);
 }
 
 .crew-page-heading > span {
-    font-size: 0.75rem;
-    font-weight: 800;
-    letter-spacing: 1.5px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 1.5px;
 }
 
 .crew-page-heading h2 {
-    font-size: clamp(2rem, 5vw, 3rem);
-    font-weight: 900;
-    line-height: 1.1;
-    margin: 8px 0;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 900;
+  line-height: 1.1;
+  margin: 8px 0;
 }
 
 .crew-page-heading p {
-    margin: 0;
+  margin: 0;
+  color: var(--theme-text-secondary);
 }
 
+/* CREW STATISTICS */
+
 .crew-stats {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .crew-stat {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 18px;
-    color: var(--punk-black);
-    border: 2px solid var(--punk-black);
-    box-shadow: 4px 4px 0 var(--punk-black);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  color: var(--theme-accent-text);
+  border: 2px solid var(--punk-black);
+  box-shadow: 4px 4px 0 var(--theme-shadow);
 }
 
 .crew-stat.yellow {
-    background: var(--sun-yellow);
+  background: var(--sun-yellow);
 }
 
 .crew-stat.teal {
-    background: var(--sun-teal);
+  background: var(--sun-teal);
 }
 
 .crew-stat.orange {
-    background: var(--sun-orange);
+  background: var(--sun-orange);
 }
 
 .crew-stat.purple {
-    background: var(--sun-purple);
-    color: white;
+  background: var(--sun-purple);
+  color: white;
 }
 
 .crew-stat strong {
-    font-size: 2.5rem;
-    font-weight: 900;
-    line-height: 1;
+  font-size: 2.5rem;
+  font-weight: 900;
+  line-height: 1;
 }
 
 .crew-stat span {
-    font-size: 0.75rem;
-    font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 
+/* CREW DIRECTORY */
+
 .crew-directory {
-    background: white;
-    color: var(--punk-black);
-    border: 2px solid var(--punk-black);
-    box-shadow: 4px 4px 0 var(--punk-black);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  border: 2px solid var(--theme-border);
+  box-shadow: 4px 4px 0 var(--theme-shadow);
 }
 
 .crew-directory-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 18px;
-    border-bottom: 2px solid var(--punk-black);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 18px;
+  border-bottom: 2px solid var(--theme-border);
 }
 
 .crew-directory-heading h3 {
-    margin: 0;
-    font-size: 1.2rem;
-    font-weight: 900;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
 }
 
 .crew-directory-heading > span {
-    font-size: 0.75rem;
-    font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--theme-text-secondary);
 }
 
 .crew-member {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 16px;
-    border-bottom: 1px solid #ddd;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-bottom: 1px solid var(--theme-divider);
 }
 
 .crew-member:last-child {
-    border-bottom: none;
+  border-bottom: none;
 }
 
 .crew-avatar {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    flex-shrink: 0;
-    border: 2px solid var(--punk-black);
-    background: var(--punk-paper);
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border: 2px solid var(--theme-border);
+  background: var(--theme-surface-alt);
+  color: var(--theme-text);
 }
 
 .crew-avatar.executive {
-    background: var(--sun-yellow);
+  background: var(--sun-yellow);
+  color: var(--theme-accent-text);
 }
 
 .crew-avatar.board {
-    background: var(--sun-orange);
+  background: var(--sun-orange);
+  color: var(--theme-accent-text);
 }
 
 .crew-avatar.volunteer {
-    background: var(--sun-teal);
+  background: var(--sun-teal);
+  color: var(--theme-accent-text);
 }
 
 .crew-member-info {
-    flex: 1;
-    min-width: 0;
+  flex: 1;
+  min-width: 0;
 }
 
 .crew-member-info h4 {
-    margin: 0 0 5px;
-    font-size: 1rem;
-    font-weight: 800;
-    overflow-wrap: anywhere;
+  margin: 0 0 5px;
+  font-size: 1rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .crew-role {
-    font-size: 0.7rem;
-    font-weight: 800;
-    text-transform: uppercase;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--theme-text-secondary);
 }
 
 .crew-status {
-    padding: 6px 10px;
-    border: 1px solid var(--punk-black);
-    font-size: 0.7rem;
-    font-weight: 800;
+  padding: 6px 10px;
+  border: 1px solid var(--theme-border);
+  font-size: 0.7rem;
+  font-weight: 800;
 }
 
 .crew-status.active {
-    background: var(--sun-green);
-    color: white;
+  background: var(--sun-green);
+  color: var(--theme-on-green);
+  border-color: var(--punk-black);
 }
 
 .crew-status.inactive {
-    background: #e0e0e0;
-    color: var(--punk-black);
+  background: var(--theme-neutral-badge);
+  color: var(--theme-neutral-badge-text);
 }
 
 .crew-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 32px;
-    text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px;
+  text-align: center;
 }
 
+/* MOBILE */
+
 @media (max-width: 768px) {
-    .crew-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-    }
+  .crew-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 
-    .crew-stat {
-        padding: 14px;
-    }
+  .crew-stat {
+    padding: 14px;
+  }
 
-    .crew-member {
-        gap: 10px;
-        padding: 12px;
-    }
+  .crew-member {
+    gap: 10px;
+    padding: 12px;
+  }
 
-    .crew-status {
-        padding: 5px 7px;
-    }
+  .crew-status {
+    padding: 5px 7px;
+  }
 }

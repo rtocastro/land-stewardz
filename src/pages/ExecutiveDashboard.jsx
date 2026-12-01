@@ -21,6 +21,7 @@ import TasksPage from './TasksPage'
 import VolunteerDashboard from './VolunteerDashboard'
 import ActivityPage from './ActivityPage'
 import CrewPage from './CrewPage'
+
 import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import {
     scheduleCompletedTask,
@@ -28,6 +29,8 @@ import {
     needsScheduleUpdate,
     isRecurringTaskDue
 } from '../services/taskScheduling'
+import ThemeSwitcher from '../components/ThemeSwitcher'
+
 import './ExecutiveDashboard.css'
 
 
@@ -468,11 +471,24 @@ export default function ExecutiveDashboard({ profile }) {
                             <h2>UNABLE TO LOAD CREW</h2>
                             <p>{crewError}</p>
                         </section>
+
                     ) : (
                         <CrewPage crew={crew} />
                     )
+                ) : activePage === 'Settings' ? (
+                    <section className="settings-page">
+                        <header className="settings-page-heading">
+                            <span>MAKE IT YOUR OWN</span>
+                            <h2>SETTINGS</h2>
+                            <p>
+                                Customize your Land Stewardz experience.
+                            </p>
+                        </header>
 
+                        <ThemeSwitcher />
+                    </section>
                 ) : (
+
                     <section className="placeholder-panel">
 
                         <h3>{activePage.toUpperCase()}</h3>
