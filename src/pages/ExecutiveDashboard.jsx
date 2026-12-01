@@ -20,6 +20,7 @@ import AddTaskModal from '../components/AddTaskModal'
 import TasksPage from './TasksPage'
 import VolunteerDashboard from './VolunteerDashboard'
 import ActivityPage from './ActivityPage'
+import CrewPage from './CrewPage'
 import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import {
     scheduleCompletedTask,
@@ -52,6 +53,9 @@ export default function ExecutiveDashboard({ profile }) {
     const [editingTask, setEditingTask] = useState(null)
     const [volunteerPreview, setVolunteerPreview] = useState(false)
     const [crewNames, setCrewNames] = useState({})
+    const [crew, setCrew] = useState([])
+    const [crewLoading, setCrewLoading] = useState(true)
+    const [crewError, setCrewError] = useState('')
 
 
     function openAddTask() {
@@ -94,28 +98,38 @@ export default function ExecutiveDashboard({ profile }) {
     }, [])
 
 
+
     useEffect(() => {
         const unsubscribe = onSnapshot(
             collection(db, 'users'),
             snapshot => {
+                const members = snapshot.docs.map(document => ({
+                    ...document.data(),
+                    id: document.id
+                }))
+
                 const names = {}
 
-                snapshot.docs.forEach(document => {
-                    const data = document.data()
-
-                    names[document.id] =
-                        data.displayName || 'Unnamed crew member'
+                members.forEach(member => {
+                    names[member.id] =
+                        member.displayName || 'Unnamed crew member'
                 })
 
+                setCrew(members)
                 setCrewNames(names)
+                setCrewLoading(false)
+                setCrewError('')
             },
             error => {
-                console.error('Crew lookup failed:', error)
+                console.error('Unable to load crew:', error)
+                setCrewError('Unable to load the crew directory.')
+                setCrewLoading(false)
             }
         )
 
         return () => unsubscribe()
     }, [])
+
 
 
 
@@ -440,9 +454,23 @@ export default function ExecutiveDashboard({ profile }) {
                         onEditTask={openEditTask}
                     />
 
-                ) : activePage === 'Activity' ? (
 
+                ) : activePage === 'Activity' ? (
                     <ActivityPage crewNames={crewNames} />
+                ) : activePage === 'Volunteers' ? (
+                    crewLoading ? (
+                        <section className="placeholder-panel">
+                            <h2>LOADING CREW...</h2>
+                            <p>Getting the crew directory ready.</p>
+                        </section>
+                    ) : crewError ? (
+                        <section className="placeholder-panel" role="alert">
+                            <h2>UNABLE TO LOAD CREW</h2>
+                            <p>{crewError}</p>
+                        </section>
+                    ) : (
+                        <CrewPage crew={crew} />
+                    )
 
                 ) : (
                     <section className="placeholder-panel">

@@ -1,0 +1,192 @@
+
+.crew-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.crew-page-heading > span {
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.crew-page-heading h2 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 900;
+    line-height: 1.1;
+    margin: 8px 0;
+}
+
+.crew-page-heading p {
+    margin: 0;
+}
+
+.crew-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.crew-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+    color: var(--punk-black);
+    border: 2px solid var(--punk-black);
+    box-shadow: 4px 4px 0 var(--punk-black);
+}
+
+.crew-stat.yellow {
+    background: var(--sun-yellow);
+}
+
+.crew-stat.teal {
+    background: var(--sun-teal);
+}
+
+.crew-stat.orange {
+    background: var(--sun-orange);
+}
+
+.crew-stat.purple {
+    background: var(--sun-purple);
+    color: white;
+}
+
+.crew-stat strong {
+    font-size: 2.5rem;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.crew-stat span {
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.crew-directory {
+    background: white;
+    color: var(--punk-black);
+    border: 2px solid var(--punk-black);
+    box-shadow: 4px 4px 0 var(--punk-black);
+}
+
+.crew-directory-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 18px;
+    border-bottom: 2px solid var(--punk-black);
+}
+
+.crew-directory-heading h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 900;
+}
+
+.crew-directory-heading > span {
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.crew-member {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border-bottom: 1px solid #ddd;
+}
+
+.crew-member:last-child {
+    border-bottom: none;
+}
+
+.crew-avatar {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border: 2px solid var(--punk-black);
+    background: var(--punk-paper);
+}
+
+.crew-avatar.executive {
+    background: var(--sun-yellow);
+}
+
+.crew-avatar.board {
+    background: var(--sun-orange);
+}
+
+.crew-avatar.volunteer {
+    background: var(--sun-teal);
+}
+
+.crew-member-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.crew-member-info h4 {
+    margin: 0 0 5px;
+    font-size: 1rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.crew-role {
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.crew-status {
+    padding: 6px 10px;
+    border: 1px solid var(--punk-black);
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.crew-status.active {
+    background: var(--sun-green);
+    color: white;
+}
+
+.crew-status.inactive {
+    background: #e0e0e0;
+    color: var(--punk-black);
+}
+
+.crew-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px;
+    text-align: center;
+}
+
+@media (max-width: 768px) {
+    .crew-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .crew-stat {
+        padding: 14px;
+    }
+
+    .crew-member {
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .crew-status {
+        padding: 5px 7px;
+    }
+}
