@@ -30,6 +30,7 @@ import {
     isRecurringTaskDue
 } from '../services/taskScheduling'
 import ThemeSwitcher from '../components/ThemeSwitcher'
+import QuickThemeSwitcher from '../components/QuickThemeSwitcher'
 
 import './ExecutiveDashboard.css'
 
@@ -324,7 +325,13 @@ export default function ExecutiveDashboard({ profile }) {
                         <h2>{activePage.toUpperCase()}</h2>
                     </div>
 
-                    <span className="role-tag">EXECUTIVE ACCESS</span>
+                    <div className="dashboard-topbar-actions">
+                        <QuickThemeSwitcher />
+
+                        <span className="role-tag">
+                            EXECUTIVE ACCESS
+                        </span>
+                    </div>
                 </header>
 
                 {activePage === 'Dashboard' ? (

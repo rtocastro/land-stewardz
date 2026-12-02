@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'
 import { auth } from '../firebase'
+import QuickThemeSwitcher from './QuickThemeSwitcher'
 import './Login.css'
 
 export default function Login() {
@@ -32,6 +33,8 @@ export default function Login() {
           <span className="eyebrow">SUNBREWED HOMESTEAD PRESENTS</span>
           <h1>LAND STEWARDZ!</h1>
           <p>GROW FOOD. BUILD COMMUNITY. GET DIRTY.</p>
+
+          <QuickThemeSwitcher />
         </div>
 
         <form className="login-card" onSubmit={handleLogin}>

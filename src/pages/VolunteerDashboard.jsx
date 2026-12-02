@@ -24,6 +24,7 @@ import {
     needsScheduleUpdate,
     isRecurringTaskDue
 } from '../services/taskScheduling'
+import QuickThemeSwitcher from '../components/QuickThemeSwitcher'
 
 import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import './VolunteerDashboard.css'
@@ -241,6 +242,7 @@ export default function VolunteerDashboard({
                 </div>
 
                 <div className="volunteer-header-actions">
+                    <QuickThemeSwitcher />
                     {onBack && (
                         <button type="button" onClick={onBack}>
                             <ArrowLeft size={17} />
