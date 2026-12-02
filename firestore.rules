@@ -1,0 +1,459 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userProfile() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      );
+    }
+
+    function activeUser() {
+      return signedIn()
+        && userProfile().data.active == true;
+    }
+
+    function hasRole(role) {
+      return activeUser()
+        && userProfile().data.role == role;
+    }
+
+    function isExecutive() {
+      return hasRole('executive');
+    }
+
+    function isCoordinator() {
+      return isExecutive() || hasRole('board');
+    }
+
+    function validActivity(taskId, action) {
+      let activityId = request.resource.data.lastActivityId;
+      let path = /databases/$(database)/documents/activity/$(activityId);
+
+      return !exists(path)
+        && existsAfter(path)
+        && getAfter(path).data.taskId == taskId
+        && getAfter(path).data.action == action
+        && getAfter(path).data.userId == request.auth.uid
+        && getAfter(path).data.createdAt == request.time;
+    }
+
+
+match /users/{userId} {
+
+  function validCrewProfile() {
+    let data = request.resource.data;
+
+    return data.displayName is string
+      && data.displayName.size() > 0
+      && data.displayName.size() <= 100
+      && data.role in [
+        'executive',
+        'board',
+        'volunteer'
+      ]
+      && data.active is bool;
+  }
+
+  allow read: if signedIn()
+    && (
+      request.auth.uid == userId
+      || isCoordinator()
+    );
+
+  allow create: if isExecutive()
+    && validCrewProfile()
+    && request.resource.data.keys().hasOnly([
+      'displayName',
+      'role',
+      'active'
+    ]);
+
+  allow update: if isExecutive()
+    && validCrewProfile()
+    && request.resource.data.diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        'displayName',
+        'role',
+        'active'
+      ])
+    && (
+      request.auth.uid != userId
+      || (
+        request.resource.data.role == resource.data.role
+        && request.resource.data.active == resource.data.active
+      )
+    );
+
+  allow delete: if false;
+}
+
+
+    match /tasks/{taskId} {
+      allow read: if activeUser();
+
+      allow create, delete: if isCoordinator();
+
+      function ownsMission() {
+        return resource.data.active == true
+          && resource.data.status == 'in-progress'
+          && resource.data.assignedTo == request.auth.uid;
+      }
+
+      function isClaiming() {
+        return resource.data.active == true
+          && resource.data.status == 'available'
+          && resource.data.assignedTo == null
+          && request.resource.data.status == 'in-progress'
+          && request.resource.data.assignedTo == request.auth.uid
+          && request.resource.data.claimedAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'assignedTo',
+              'claimedAt',
+              'updatedAt',
+              'lastActivityId'
+            ])
+          && validActivity(taskId, 'claimed');
+      }
+
+      function isCompleting() {
+        return ownsMission()
+          && request.resource.data.status == 'completed'
+          && request.resource.data.completedBy == request.auth.uid
+          && request.resource.data.completedAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'completedBy',
+              'completedAt',
+              'updatedAt',
+              'lastActivityId'
+            ])
+          && validActivity(taskId, 'completed');
+      }
+
+      function isReleasing() {
+        return ownsMission()
+          && request.resource.data.status == 'available'
+          && request.resource.data.assignedTo == null
+          && request.resource.data.claimedAt == null
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'assignedTo',
+              'claimedAt',
+              'updatedAt',
+              'lastActivityId'
+            ])
+          && validActivity(taskId, 'released');
+      }
+
+
+function isSchedulingRollingMission() {
+  return resource.data.active == true
+    && resource.data.status == 'completed'
+    && resource.data.recurrence.type == 'rolling'
+
+    && resource.data.completedAt is timestamp
+
+    && resource.data.recurrence.repeatEveryHours is int
+    && resource.data.recurrence.repeatEveryHours > 0
+
+    && request.resource.data.nextAvailableAt is timestamp
+
+    && request.resource.data.nextAvailableAt ==
+      resource.data.completedAt +
+      duration.value(
+        resource.data.recurrence.repeatEveryHours,
+        'h'
+      )
+
+    && request.resource.data.updatedAt == request.time
+
+    && request.resource.data.diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        'nextAvailableAt',
+        'updatedAt'
+      ]);
+}
+
+
+function firstSunday(year, month) {
+  let first = timestamp.date(year, month, 1);
+
+  return first + duration.value(
+    (7 - first.dayOfWeek()) % 7,
+    'd'
+  );
+}
+
+function pacificOffset(value) {
+  let year = value.year();
+
+  let springForward =
+    firstSunday(year, 3)
+    + duration.value(7, 'd')
+    + duration.value(10, 'h');
+
+  let fallBack =
+    firstSunday(year, 11)
+    + duration.value(9, 'h');
+
+  return value >= springForward && value < fallBack
+    ? 7
+    : 8;
+}
+
+function pacificLocal(value) {
+  return value - duration.value(
+    pacificOffset(value),
+    'h'
+  );
+}
+
+function dailyResetForDate(day, hour, minute) {
+  let standardTime =
+    day
+    + duration.value(hour + 8, 'h')
+    + duration.value(minute, 'm');
+
+  return standardTime - duration.value(
+    8 - pacificOffset(standardTime),
+    'h'
+  );
+}
+
+function expectedDailySchedule(completedAt, recurrence) {
+  let localDay = pacificLocal(completedAt).date();
+
+  let todayReset = dailyResetForDate(
+    localDay,
+    recurrence.resetHour,
+    recurrence.resetMinute
+  );
+
+  return todayReset > completedAt
+    ? todayReset
+    : dailyResetForDate(
+        localDay + duration.value(1, 'd'),
+        recurrence.resetHour,
+        recurrence.resetMinute
+      );
+}
+
+
+function validDailyConfiguration() {
+  let recurrence = resource.data.recurrence;
+
+  return recurrence.type == 'daily'
+    && recurrence.timezone == 'America/Los_Angeles'
+    && recurrence.get('resetHour', null) is int
+    && recurrence.get('resetMinute', null) is int
+    && recurrence.resetHour >= 3
+    && recurrence.resetHour <= 23
+    && recurrence.resetMinute >= 0
+    && recurrence.resetMinute <= 59;
+}
+
+function validDailySchedule(nextAvailableAt) {
+  return validDailyConfiguration()
+    && resource.data.completedAt is timestamp
+    && nextAvailableAt is timestamp
+    && nextAvailableAt == expectedDailySchedule(
+      resource.data.completedAt,
+      resource.data.recurrence
+    );
+}
+
+function isSchedulingDailyMission() {
+  return resource.data.active == true
+    && resource.data.status == 'completed'
+    && validDailySchedule(
+      request.resource.data.get('nextAvailableAt', null)
+    )
+    && request.resource.data.updatedAt == request.time
+    && request.resource.data.diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        'nextAvailableAt',
+        'updatedAt'
+      ]);
+}
+
+
+function validRollingSchedule() {
+  return resource.data.completedAt is timestamp
+    && resource.data.recurrence.repeatEveryHours is int
+    && resource.data.recurrence.repeatEveryHours > 0
+    && resource.data.nextAvailableAt ==
+      resource.data.completedAt +
+      duration.value(
+        resource.data.recurrence.repeatEveryHours,
+        'h'
+      );
+}
+
+      
+function isRecurringReset() {
+  return resource.data.active == true
+    && resource.data.status == 'completed'
+    && resource.data.recurrence.type in ['daily', 'rolling']
+    && resource.data.get('nextAvailableAt', null) is timestamp
+    && resource.data.nextAvailableAt <= request.time
+
+    
+
+&& (
+  (
+    resource.data.recurrence.type == 'daily'
+    && validDailySchedule(resource.data.nextAvailableAt)
+  )
+  || (
+    resource.data.recurrence.type == 'rolling'
+    && validRollingSchedule()
+  )
+)
+
+
+
+    && request.resource.data.status == 'available'
+    && request.resource.data.assignedTo == null
+    && request.resource.data.claimedAt == null
+    && request.resource.data.completedAt == null
+    && request.resource.data.completedBy == null
+
+    && !('nextAvailableAt' in request.resource.data)
+    && request.resource.data.updatedAt == request.time
+
+    && request.resource.data.diff(resource.data)
+      .affectedKeys()
+      .hasOnly([
+        'status',
+        'assignedTo',
+        'claimedAt',
+        'completedAt',
+        'completedBy',
+        'nextAvailableAt',
+        'updatedAt'
+      ]);
+}
+
+
+
+
+allow update: if isCoordinator() || (
+  activeUser() && (
+    isClaiming()
+    || isCompleting()
+    || isReleasing()
+    || isSchedulingRollingMission()
+    || isSchedulingDailyMission()
+    || isRecurringReset()
+  )
+);
+
+
+
+    }
+
+    match /activity/{activityId} {
+      allow read: if isCoordinator();
+
+      function validRecord() {
+        let data = request.resource.data;
+        let path = /databases/$(database)/documents/tasks/$(data.taskId);
+        let before = get(path).data;
+        let after = getAfter(path).data;
+
+        return data.keys().hasAll([
+            'taskId',
+            'taskTitle',
+            'category',
+            'action',
+            'userId',
+            'previousStatus',
+            'newStatus',
+            'claimedAt',
+            'createdAt'
+          ])
+          && data.keys().hasOnly([
+            'taskId',
+            'taskTitle',
+            'category',
+            'action',
+            'userId',
+            'previousStatus',
+            'newStatus',
+            'claimedAt',
+            'createdAt'
+          ])
+          && data.userId == request.auth.uid
+          && data.createdAt == request.time
+          && before.active == true
+          && after.active == true
+          && data.taskTitle == before.title
+          && data.category == before.get('category', 'Other')
+          && data.previousStatus == before.status
+          && data.newStatus == after.status
+          && after.lastActivityId == activityId
+          && before.get('lastActivityId', '') != activityId
+          && after.updatedAt == request.time
+          && (
+            (
+              data.action == 'claimed'
+              && before.status == 'available'
+              && before.assignedTo == null
+              && after.status == 'in-progress'
+              && after.assignedTo == request.auth.uid
+              && after.claimedAt == request.time
+              && data.claimedAt == request.time
+            )
+            ||
+            (
+              data.action == 'completed'
+              && before.status == 'in-progress'
+              && before.assignedTo == request.auth.uid
+              && after.assignedTo == request.auth.uid
+              && after.status == 'completed'
+              && after.completedBy == request.auth.uid
+              && after.completedAt == request.time
+              && data.claimedAt == before.get('claimedAt', null)
+            )
+            ||
+            (
+              data.action == 'released'
+              && before.status == 'in-progress'
+              && before.assignedTo == request.auth.uid
+              && after.status == 'available'
+              && after.assignedTo == null
+              && after.claimedAt == null
+              && data.claimedAt == before.get('claimedAt', null)
+            )
+          );
+      }
+
+      allow create: if activeUser() && validRecord();
+
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
