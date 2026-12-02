@@ -153,3 +153,102 @@
     flex-direction: column-reverse;
   }
 }
+
+
+/* ========================================
+   ADD / EDIT MISSION DARK MODE
+   ======================================== */
+
+:root[data-theme='dark'] .modal-overlay {
+  background: var(--theme-overlay);
+}
+
+:root[data-theme='dark'] .task-modal {
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+
+:root[data-theme='dark'] .task-form label {
+  color: var(--theme-text);
+}
+
+:root[data-theme='dark'] .task-form input,
+:root[data-theme='dark'] .task-form select,
+:root[data-theme='dark'] .task-form textarea {
+  background: var(--theme-input);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+  color-scheme: dark;
+}
+
+:root[data-theme='dark'] .task-form input::placeholder,
+:root[data-theme='dark'] .task-form textarea::placeholder {
+  color: var(--theme-text-muted);
+  opacity: 1;
+}
+
+:root[data-theme='dark'] .task-form small {
+  color: var(--theme-text-secondary);
+  line-height: 1.5;
+}
+
+:root[data-theme='dark'] .cancel-task {
+  background: var(--theme-surface-alt);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+
+:root[data-theme='dark'] .cancel-task:hover:not(:disabled) {
+  background: var(--theme-surface-hover);
+}
+
+:root[data-theme='dark'] .save-task {
+  background: var(--sun-yellow);
+  color: var(--theme-accent-text);
+  box-shadow: 3px 3px 0 var(--theme-shadow);
+}
+
+:root[data-theme='dark'] .task-form-error {
+  padding: 12px;
+  background: var(--theme-error-bg);
+  color: var(--theme-error-text);
+  border-left: 4px solid var(--sun-red);
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.task-form-actions button:focus-visible,
+.task-modal-header button:focus-visible {
+  outline: 3px solid var(--sun-teal);
+  outline-offset: 3px;
+}
+
+/* MOBILE MODAL SAFEGUARDS */
+
+.task-modal {
+  min-width: 0;
+  max-height: min(90dvh, 850px);
+}
+
+.task-form-grid > div {
+  min-width: 0;
+}
+
+.task-modal-header button {
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .modal-overlay {
+    padding: 14px;
+  }
+
+  .task-modal {
+    max-height: calc(100dvh - 28px);
+  }
+
+  .task-modal-header h2 {
+    font-size: 25px;
+  }
+}

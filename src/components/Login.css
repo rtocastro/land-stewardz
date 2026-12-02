@@ -118,3 +118,44 @@
     padding: 18px;
   }
 }
+
+
+/* ========================================
+   LOGIN DARK MODE
+   ======================================== */
+
+:root[data-theme='dark'] .login-page {
+  background: var(--theme-background);
+  color: var(--theme-text);
+}
+
+:root[data-theme='dark'] .login-shell {
+  border-color: var(--theme-border);
+}
+
+:root[data-theme='dark'] .login-card {
+  background: var(--theme-surface);
+  color: var(--theme-text);
+}
+
+:root[data-theme='dark'] .login-card > p {
+  color: var(--theme-text-secondary);
+}
+
+:root[data-theme='dark'] .login-card input {
+  background: var(--theme-input);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+
+:root[data-theme='dark'] .login-card .login-error {
+  padding: 12px;
+  background: var(--theme-error-bg);
+  color: var(--theme-error-text);
+  border-left: 4px solid var(--sun-red);
+}
+
+.login-card button:focus-visible {
+  outline: 3px solid var(--sun-teal);
+  outline-offset: 3px;
+}
