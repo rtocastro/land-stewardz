@@ -1,9 +1,10 @@
-
 import { useState } from 'react'
+import { KeyRound } from 'lucide-react'
 
 import {
     signInWithEmailAndPassword,
-    createUserWithEmailAndPassword
+    createUserWithEmailAndPassword,
+    sendPasswordResetEmail
 } from 'firebase/auth'
 
 import { auth } from '../firebase'
@@ -11,6 +12,9 @@ import { createPendingCrewProfile } from '../services/crewRegistration'
 import QuickThemeSwitcher from './QuickThemeSwitcher'
 
 import './Login.css'
+
+const RESET_CONFIRMATION =
+    'If an account exists for this email address, a password reset link will be sent. Please check your inbox and spam folder.'
 
 export default function Login() {
     const [mode, setMode] = useState('login')
@@ -21,16 +25,18 @@ export default function Login() {
     const [confirmPassword, setConfirmPassword] = useState('')
 
     const [error, setError] = useState('')
+    const [success, setSuccess] = useState('')
     const [loading, setLoading] = useState(false)
 
     const isRegistering = mode === 'register'
+    const isRecovering = mode === 'reset'
 
-    function switchMode() {
-        setMode(current =>
-            current === 'login' ? 'register' : 'login'
-        )
+    function switchMode(nextMode) {
+        if (loading) return
 
+        setMode(nextMode)
         setError('')
+        setSuccess('')
         setPassword('')
         setConfirmPassword('')
     }
@@ -41,6 +47,12 @@ export default function Login() {
         if (loading) return
 
         setError('')
+        setSuccess('')
+
+        if (!email.trim()) {
+            setError('Please enter your email address.')
+            return
+        }
 
         if (isRegistering) {
             if (!displayName.trim()) {
@@ -64,7 +76,15 @@ export default function Login() {
         setLoading(true)
 
         try {
-            if (isRegistering) {
+            if (isRecovering) {
+                await sendPasswordResetEmail(
+                    auth,
+                    email.trim()
+                )
+
+                setSuccess(RESET_CONFIRMATION)
+
+            } else if (isRegistering) {
                 const credential =
                     await createUserWithEmailAndPassword(
                         auth,
@@ -86,6 +106,14 @@ export default function Login() {
             }
 
         } catch (err) {
+            if (
+                isRecovering &&
+                err.code === 'auth/user-not-found'
+            ) {
+                setSuccess(RESET_CONFIRMATION)
+                return
+            }
+
             console.error(
                 'Authentication failed:',
                 err.code
@@ -124,15 +152,31 @@ export default function Login() {
 
                 default:
                     setError(
-                        isRegistering
-                            ? 'Unable to complete registration. If your account was created, sign in to finish your profile.'
-                            : 'Unable to sign in. Check your email and password.'
+                        isRecovering
+                            ? 'Unable to process your request. Please try again later.'
+                            : isRegistering
+                                ? 'Unable to complete registration. If your account was created, sign in to finish your profile.'
+                                : 'Unable to sign in. Check your email and password.'
                     )
             }
 
         } finally {
             setLoading(false)
         }
+    }
+
+    function getSubmitLabel() {
+        if (loading) {
+            if (isRecovering) return 'REQUESTING RESET...'
+            if (isRegistering) return 'PLANTING YOUR ACCOUNT...'
+
+            return 'CHECKING IN...'
+        }
+
+        if (isRecovering) return 'SEND RESET LINK →'
+        if (isRegistering) return "LET'S GROW!"
+
+        return "LET'S GET TO WORK →"
     }
 
     return (
@@ -157,16 +201,29 @@ export default function Login() {
                     className="login-card"
                     onSubmit={handleSubmit}
                 >
+                    {isRecovering && (
+                        <div
+                            className="password-recovery-icon"
+                            aria-hidden="true"
+                        >
+                            <KeyRound size={28} />
+                        </div>
+                    )}
+
                     <h2>
-                        {isRegistering
-                            ? 'JOIN THE CREW!'
-                            : 'CREW CHECK-IN'}
+                        {isRecovering
+                            ? 'LOST YOUR ROOTS?'
+                            : isRegistering
+                                ? 'JOIN THE CREW!'
+                                : 'CREW CHECK-IN'}
                     </h2>
 
                     <p>
-                        {isRegistering
-                            ? 'Good things grow together.'
-                            : 'Sign in to your homestead account.'}
+                        {isRecovering
+                            ? 'Enter your email address to request a password reset link and get back to growing.'
+                            : isRegistering
+                                ? 'Good things grow together.'
+                                : 'Sign in to your homestead account.'}
                     </p>
 
                     {isRegistering && (
@@ -201,35 +258,52 @@ export default function Login() {
                         type="email"
                         autoComplete="email"
                         value={email}
-                        onChange={event =>
+                        onChange={event => {
                             setEmail(event.target.value)
-                        }
+                            setSuccess('')
+                            setError('')
+                        }}
                         disabled={loading}
                         required
                     />
 
-                    <label htmlFor="password">
-                        Password
-                    </label>
+                    {!isRecovering && (
+                        <>
+                            <label htmlFor="password">
+                                Password
+                            </label>
 
-                    <input
-                        id="password"
-                        type="password"
-                        autoComplete={
-                            isRegistering
-                                ? 'new-password'
-                                : 'current-password'
-                        }
-                        value={password}
-                        onChange={event =>
-                            setPassword(event.target.value)
-                        }
-                        minLength={
-                            isRegistering ? 8 : undefined
-                        }
-                        disabled={loading}
-                        required
-                    />
+                            <input
+                                id="password"
+                                type="password"
+                                autoComplete={
+                                    isRegistering
+                                        ? 'new-password'
+                                        : 'current-password'
+                                }
+                                value={password}
+                                onChange={event =>
+                                    setPassword(event.target.value)
+                                }
+                                minLength={
+                                    isRegistering ? 8 : undefined
+                                }
+                                disabled={loading}
+                                required
+                            />
+                        </>
+                    )}
+
+                    {mode === 'login' && (
+                        <button
+                            type="button"
+                            className="forgot-password-button"
+                            onClick={() => switchMode('reset')}
+                            disabled={loading}
+                        >
+                            Forgot your password?
+                        </button>
+                    )}
 
                     {isRegistering && (
                         <>
@@ -275,35 +349,55 @@ export default function Login() {
                         </p>
                     )}
 
+                    {success && (
+                        <div
+                            className="password-recovery-success"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            <strong>CHECK YOUR INBOX!</strong>
+
+                            <p>{success}</p>
+                        </div>
+                    )}
+
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || (
+                            isRecovering && Boolean(success)
+                        )}
                     >
-                        {loading
-                            ? isRegistering
-                                ? 'PLANTING YOUR ACCOUNT...'
-                                : 'CHECKING IN...'
-                            : isRegistering
-                                ? "LET'S GROW!"
-                                : "LET'S GET TO WORK →"}
+                        {isRecovering && success
+                            ? 'RESET REQUESTED ✓'
+                            : getSubmitLabel()}
                     </button>
 
                     <div className="login-mode-switch">
-                        <p>
-                            {isRegistering
-                                ? 'Already part of the crew?'
-                                : 'New to the homestead?'}
-                        </p>
+                        {!isRecovering && (
+                            <p>
+                                {isRegistering
+                                    ? 'Already part of the crew?'
+                                    : 'New to the homestead?'}
+                            </p>
+                        )}
 
                         <button
                             type="button"
                             className="login-secondary-button"
-                            onClick={switchMode}
+                            onClick={() =>
+                                switchMode(
+                                    mode === 'login'
+                                        ? 'register'
+                                        : 'login'
+                                )
+                            }
                             disabled={loading}
                         >
-                            {isRegistering
-                                ? 'BACK TO SIGN IN'
-                                : 'JOIN THE CREW'}
+                            {isRecovering
+                                ? '← BACK TO SIGN IN'
+                                : isRegistering
+                                    ? 'BACK TO SIGN IN'
+                                    : 'JOIN THE CREW'}
                         </button>
                     </div>
 

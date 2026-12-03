@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 
 import {
@@ -274,9 +275,10 @@ export default function App() {
   if (!active || !profile) {
     return (
       <AccountStatus
+        key={`${userId}-${accountStatus}`}
         user={user}
-        status="error"
-        errorMessage="Unrecognized crew role."
+        status={accountStatus}
+        errorMessage={error}
       />
     )
   }
@@ -316,22 +318,14 @@ export default function App() {
     )
   }
 
-  // BOARD MEMBER DASHBOARD
+  // UNRECOGNIZED ROLE — FAIL CLOSED
 
   return (
-    <main style={{ padding: '24px' }}>
-      <h1>LAND STEWARDZ!</h1>
-
-      <p>
-        Welcome, {profile.displayName || 'Steward'}!
-      </p>
-
-      <p>Your role: {profile.role}</p>
-      <p>Your dashboard is coming soon.</p>
-
-      <button onClick={() => signOut(auth)}>
-        Sign out
-      </button>
-    </main>
+    <AccountStatus
+      key={`${userId}-invalid-role`}
+      user={user}
+      status="error"
+      errorMessage="Unrecognized crew role."
+    />
   )
 }
