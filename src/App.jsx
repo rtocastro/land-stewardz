@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 
 import {
   onAuthStateChanged,
+  onIdTokenChanged,
+  reload,
+  getIdTokenResult,
   signOut
 } from 'firebase/auth'
 
@@ -26,6 +29,16 @@ const VALID_ROLES = [
   'volunteer'
 ]
 
+const AUTH_RECHECK_INTERVAL = 5 * 60 * 1000
+const AUTH_RECHECK_MINIMUM = 30 * 1000
+
+const INVALID_SESSION_CODES = [
+  'auth/user-disabled',
+  'auth/user-not-found',
+  'auth/user-token-expired',
+  'auth/invalid-user-token'
+]
+
 export default function App() {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -33,6 +46,9 @@ export default function App() {
   const [error, setError] = useState('')
 
   const [verifiedUserId, setVerifiedUserId] = useState(null)
+
+  const [authStatus, setAuthStatus] = useState('checking')
+  const [authRetry, setAuthRetry] = useState(0)
 
   const [accountStatus, setAccountStatus] = useState('loading')
 
@@ -47,6 +63,7 @@ export default function App() {
     verifiedUserId === userId
 
   const active =
+    authStatus === 'ready' &&
     emailVerified &&
     accountStatus === 'active' &&
     profile?.active === true
@@ -73,19 +90,16 @@ export default function App() {
         setError('')
         setProfile(null)
         setAccountStatus('loading')
+        setAuthStatus('checking')
         setUser(currentUser)
-
-        setVerifiedUserId(
-          currentUser?.emailVerified
-            ? currentUser.uid
-            : null
-        )
+        setVerifiedUserId(null)
 
         setVolunteerTasks([])
         setVolunteerTasksError('')
 
         if (!currentUser) {
           setAccountStatus('signed-out')
+          setAuthStatus('signed-out')
           setLoading(false)
           return
         }
@@ -202,6 +216,194 @@ export default function App() {
     }
   }, [])
 
+  // AUTHENTICATION REVALIDATION
+
+  useEffect(() => {
+    if (!user) return
+
+    let cancelled = false
+    let running = false
+    let lastChecked = 0
+
+    function isCurrentSession() {
+      return (
+        !cancelled &&
+        auth.currentUser === user
+      )
+    }
+
+    async function revalidateAuth(force = false) {
+      if (!isCurrentSession() || running) {
+        return
+      }
+
+      if (
+        !force &&
+        Date.now() - lastChecked < AUTH_RECHECK_MINIMUM
+      ) {
+        return
+      }
+
+      running = true
+
+      try {
+        await reload(user)
+
+        if (!isCurrentSession()) return
+
+        const token = await getIdTokenResult(
+          user,
+          true
+        )
+
+        if (!isCurrentSession()) return
+
+        const verified =
+          user.emailVerified === true &&
+          token.claims.email_verified === true
+
+        setVerifiedUserId(
+          verified ? user.uid : null
+        )
+
+        setAuthStatus('ready')
+
+      } catch (err) {
+        if (!isCurrentSession()) return
+
+        console.error(
+          'Authentication revalidation failed:',
+          err.code
+        )
+
+        setVerifiedUserId(null)
+        setAuthStatus('checking')
+
+        if (INVALID_SESSION_CODES.includes(err.code)) {
+          try {
+            if (isCurrentSession()) {
+              await signOut(auth)
+            }
+          } catch (signOutError) {
+            console.error(
+              'Session sign-out failed:',
+              signOutError.code
+            )
+          }
+        }
+
+      } finally {
+        running = false
+        lastChecked = Date.now()
+      }
+    }
+
+    // Validate the session when first loaded.
+
+    revalidateAuth(true)
+
+    // Observe token changes without forcing
+    // another refresh inside the listener.
+
+    const unsubscribeToken = onIdTokenChanged(
+      auth,
+      async currentUser => {
+        if (
+          !isCurrentSession() ||
+          currentUser !== user ||
+          running
+        ) {
+          return
+        }
+
+        try {
+          const token = await getIdTokenResult(
+            currentUser
+          )
+
+          if (!isCurrentSession() || running) {
+            return
+          }
+
+          if (
+            currentUser.emailVerified !== true ||
+            token.claims.email_verified !== true
+          ) {
+            setVerifiedUserId(null)
+          }
+
+        } catch (err) {
+          if (!isCurrentSession()) return
+
+          console.error(
+            'Token validation failed:',
+            err.code
+          )
+
+          setVerifiedUserId(null)
+          setAuthStatus('checking')
+        }
+      }
+    )
+
+    // Periodically revalidate while the app is visible.
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        revalidateAuth()
+      }
+    }, AUTH_RECHECK_INTERVAL)
+
+    // Revalidate when returning to the app.
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        revalidateAuth()
+      }
+    }
+
+    function handleFocus() {
+      revalidateAuth()
+    }
+
+    function handleOnline() {
+      revalidateAuth(true)
+    }
+
+    function handleOffline() {
+      if (!isCurrentSession()) return
+
+      setVerifiedUserId(null)
+      setAuthStatus('checking')
+    }
+
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibilityChange
+    )
+
+    window.addEventListener('focus', handleFocus)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+
+    return () => {
+      cancelled = true
+
+      unsubscribeToken()
+
+      window.clearInterval(timer)
+
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibilityChange
+      )
+
+      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [user, authRetry])
+
   // LIVE VOLUNTEER MISSION SYNCHRONIZATION
 
   useEffect(() => {
@@ -256,7 +458,9 @@ export default function App() {
   if (loading) {
     return (
       <main style={{ padding: '24px' }}>
-        <p>Checking crew credentials...</p>
+        <p role="status">
+          Checking crew credentials...
+        </p>
       </main>
     )
   }
@@ -265,6 +469,31 @@ export default function App() {
 
   if (!user) {
     return <Login />
+  }
+
+  // WAITING FOR SERVER-CONFIRMED AUTHENTICATION
+
+  if (authStatus !== 'ready') {
+    return (
+      <main style={{ padding: '24px' }}>
+        <h1>LAND STEWARDZ!</h1>
+
+        <p role="status">
+          Waiting for a connection to verify
+          your crew credentials...
+        </p>
+
+        <button
+          onClick={() => setAuthRetry(value => value + 1)}
+        >
+          Try again
+        </button>
+
+        <button onClick={() => signOut(auth)}>
+          Sign out
+        </button>
+      </main>
+    )
   }
 
   // EMAIL VERIFICATION GATE
@@ -276,10 +505,13 @@ export default function App() {
         user={user}
         onVerified={uid => {
           if (
-            auth.currentUser?.uid === uid &&
-            auth.currentUser.emailVerified
+            auth.currentUser === user &&
+            user.uid === uid &&
+            user.emailVerified
           ) {
-            setVerifiedUserId(uid)
+            setVerifiedUserId(null)
+            setAuthStatus('checking')
+            setAuthRetry(value => value + 1)
           }
         }}
       />
@@ -293,7 +525,7 @@ export default function App() {
       <main style={{ padding: '24px' }}>
         <h1>LAND STEWARDZ!</h1>
 
-        <p>
+        <p role="status">
           Waiting for a connection to verify
           your crew credentials...
         </p>
