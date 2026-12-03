@@ -15,6 +15,7 @@ service cloud.firestore {
 
     function activeUser() {
       return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && userProfile().data.active == true;
     }
 
@@ -44,6 +45,7 @@ service cloud.firestore {
     }
 
 
+
 match /users/{userId} {
 
   function validCrewProfile() {
@@ -57,7 +59,32 @@ match /users/{userId} {
         'board',
         'volunteer'
       ]
-      && data.active is bool;
+      && data.active is bool
+      && data.get('pendingApproval', false) is bool
+      && (
+        data.get('pendingApproval', false) == false
+        || (
+          data.active == false
+          && data.role == 'volunteer'
+        )
+      );
+  }
+
+  function validSelfRegistration() {
+    let data = request.resource.data;
+
+    return signedIn()
+      && request.auth.uid == userId
+      && validCrewProfile()
+      && data.keys().hasOnly([
+        'displayName',
+        'role',
+        'active',
+        'pendingApproval'
+      ])
+      && data.role == 'volunteer'
+      && data.active == false
+      && data.pendingApproval == true;
   }
 
   allow read: if signedIn()
@@ -66,13 +93,17 @@ match /users/{userId} {
       || isCoordinator()
     );
 
-  allow create: if isExecutive()
-    && validCrewProfile()
-    && request.resource.data.keys().hasOnly([
-      'displayName',
-      'role',
-      'active'
-    ]);
+  allow create: if validSelfRegistration()
+    || (
+      isExecutive()
+      && validCrewProfile()
+      && request.resource.data.keys().hasOnly([
+        'displayName',
+        'role',
+        'active',
+        'pendingApproval'
+      ])
+    );
 
   allow update: if isExecutive()
     && validCrewProfile()
@@ -81,13 +112,16 @@ match /users/{userId} {
       .hasOnly([
         'displayName',
         'role',
-        'active'
+        'active',
+        'pendingApproval'
       ])
     && (
       request.auth.uid != userId
       || (
         request.resource.data.role == resource.data.role
         && request.resource.data.active == resource.data.active
+        && request.resource.data.get('pendingApproval', false)
+          == resource.data.get('pendingApproval', false)
       )
     );
 

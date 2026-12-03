@@ -1,3 +1,4 @@
+
 {
   "name": "land-stewardz",
   "private": true,
@@ -5,6 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "vite --mode emulator --host 127.0.0.1 --port 5174 --strictPort",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-land-stewardz",
+    "emulators:save": "firebase emulators:export ./.emulator-data --project demo-land-stewardz --force",
+    "emulators:restore": "firebase emulators:start --only auth,firestore --project demo-land-stewardz --import=./.emulator-data --export-on-exit=./.emulator-data",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

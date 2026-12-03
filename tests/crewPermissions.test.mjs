@@ -1,4 +1,3 @@
-
 import {
     initializeTestEnvironment,
     assertSucceeds,
@@ -66,6 +65,13 @@ beforeEach(async () => {
         for (const [uid, profile] of Object.entries(profiles)) {
             await setDoc(doc(db, 'users', uid), profile)
         }
+
+        await setDoc(doc(db, 'tasks', 'testMission'), {
+            title: 'Test Mission',
+            active: true,
+            status: 'available',
+            assignedTo: null
+        })
     })
 })
 
@@ -241,5 +247,197 @@ test('20 - Deactivated volunteer loses mission access', async () => {
 
     await assertSucceeds(
         getDoc(profile('volunteer1', 'volunteer1'))
+    )
+})
+
+
+// VOLUNTEER REGISTRATION SECURITY
+
+function pendingProfile(overrides = {}) {
+    return {
+        displayName: 'New Steward',
+        role: 'volunteer',
+        active: false,
+        pendingApproval: true,
+        ...overrides
+    }
+}
+
+test('21 - New user can create their own pending profile', async () => {
+    await assertSucceeds(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile()
+        )
+    )
+})
+
+test('22 - Applicant cannot register as active', async () => {
+    await assertFails(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile({ active: true })
+        )
+    )
+})
+
+test('23 - Applicant cannot register as executive', async () => {
+    await assertFails(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile({ role: 'executive' })
+        )
+    )
+})
+
+test('24 - Applicant cannot register as board member', async () => {
+    await assertFails(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile({ role: 'board' })
+        )
+    )
+})
+
+test('25 - Applicant cannot bypass pending approval', async () => {
+    await assertFails(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile({ pendingApproval: false })
+        )
+    )
+})
+
+test('26 - Applicant cannot create another user profile', async () => {
+    await assertFails(
+        setDoc(
+            profile('applicant1', 'applicant2'),
+            pendingProfile()
+        )
+    )
+})
+
+test('27 - Registration rejects unauthorized fields', async () => {
+    await assertFails(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile({ permissions: 'all' })
+        )
+    )
+})
+
+test('28 - Applicant cannot approve themselves', async () => {
+    const ref = profile('applicant1', 'applicant1')
+
+    await assertSucceeds(
+        setDoc(ref, pendingProfile())
+    )
+
+    await assertFails(
+        updateDoc(ref, {
+            active: true,
+            pendingApproval: false
+        })
+    )
+})
+
+test('29 - Pending applicant cannot access missions', async () => {
+    await assertSucceeds(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile()
+        )
+    )
+
+    const db = env.authenticatedContext(
+        'applicant1'
+    ).firestore()
+
+    await assertFails(
+        getDoc(doc(db, 'tasks', 'testMission'))
+    )
+})
+
+test('30 - Applicant can read their own pending profile', async () => {
+    const ref = profile('applicant1', 'applicant1')
+
+    await assertSucceeds(
+        setDoc(ref, pendingProfile())
+    )
+
+    await assertSucceeds(getDoc(ref))
+})
+
+test('31 - Executive can approve a pending applicant', async () => {
+    await assertSucceeds(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile()
+        )
+    )
+
+    await assertSucceeds(
+        updateDoc(
+            profile('executive1', 'applicant1'),
+            {
+                active: true,
+                pendingApproval: false
+            }
+        )
+    )
+})
+
+test('32 - Board member cannot approve applicants', async () => {
+    await assertSucceeds(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile()
+        )
+    )
+
+    await assertFails(
+        updateDoc(
+            profile('board1', 'applicant1'),
+            {
+                active: true,
+                pendingApproval: false
+            }
+        )
+    )
+})
+
+test('33 - Executive cannot activate a still-pending profile', async () => {
+    await assertSucceeds(
+        setDoc(
+            profile('applicant1', 'applicant1'),
+            pendingProfile()
+        )
+    )
+
+    await assertFails(
+        updateDoc(
+            profile('executive1', 'applicant1'),
+            { active: true }
+        )
+    )
+})
+
+test('34 - Unauthenticated registration is rejected', async () => {
+    const db = env.unauthenticatedContext().firestore()
+
+    await assertFails(
+        setDoc(
+            doc(db, 'users', 'applicant1'),
+            pendingProfile()
+        )
+    )
+})
+
+test('35 - Existing volunteer profiles remain compatible', async () => {
+    await assertSucceeds(
+        updateDoc(
+            profile('executive1', 'volunteer1'),
+            { displayName: 'Existing Steward' }
+        )
     )
 })
