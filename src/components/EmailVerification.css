@@ -1,0 +1,109 @@
+
+.email-verification-card {
+  text-align: center;
+}
+
+.verification-icon {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  color: #ffffff;
+  background: var(--sun-purple, #683f8c);
+  border: 2px solid var(--theme-border);
+  box-shadow: 4px 4px 0 var(--theme-shadow);
+}
+
+.verification-address {
+  width: 100%;
+  padding: 14px;
+  background: var(--theme-surface-alt);
+  color: var(--theme-text);
+  border: 2px solid var(--theme-border);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.verification-instructions {
+  font-size: 0.9rem;
+  color: var(--theme-text-secondary);
+  line-height: 1.6;
+}
+
+.verification-actions {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin: 16px 0;
+}
+
+.verification-actions button {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  border: 2px solid var(--theme-border);
+  cursor: pointer;
+  box-sizing: border-box;
+  box-shadow: 3px 3px 0 var(--theme-shadow);
+  transition: transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.verification-actions .verification-primary {
+  background: var(--sun-yellow, #f7b01f);
+  color: #202020;
+}
+
+.verification-actions .verification-secondary {
+  background: var(--theme-surface-alt);
+  color: var(--theme-text);
+}
+
+.verification-actions button:not(:disabled):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--theme-shadow);
+}
+
+.verification-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.verification-actions button:focus-visible {
+  outline: 3px solid var(--sun-teal, #00b2b7);
+  outline-offset: 4px;
+}
+
+.verification-success {
+  width: 100%;
+  padding: 12px;
+  background: var(--theme-success-bg);
+  color: var(--theme-success-text);
+  border: 2px solid var(--theme-success-text);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+  .verification-icon {
+    width: 64px;
+    height: 64px;
+  }
+
+  .verification-actions button {
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verification-actions button {
+    transition: none;
+  }
+}

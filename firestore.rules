@@ -13,11 +13,16 @@ service cloud.firestore {
       );
     }
 
-    function activeUser() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && userProfile().data.active == true;
-    }
+function verifiedEmail() {
+  return signedIn()
+    && request.auth.token.get('email_verified', false) == true;
+}
+
+function activeUser() {
+  return verifiedEmail()
+    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+    && userProfile().data.active == true;
+}
 
     function hasRole(role) {
       return activeUser()

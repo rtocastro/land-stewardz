@@ -14,15 +14,22 @@ import {
 
 import { readFileSync } from 'node:fs'
 import { test, before, beforeEach, after } from 'node:test'
+import assert from 'node:assert/strict'
+
+const PROJECT_ID = 'demo-land-stewardz-security'
+const HOST = '127.0.0.1'
+const PORT = 8081
 
 let env
 
 before(async () => {
+    assert.equal(process.env.FIRESTORE_EMULATOR_HOST, `${HOST}:${PORT}`,
+        'Safety check failed. Use the isolated security emulator.')
     env = await initializeTestEnvironment({
-        projectId: 'demo-land-stewardz',
+        projectId: PROJECT_ID,
         firestore: {
-            host: '127.0.0.1',
-            port: 8080,
+            host: HOST,
+            port: PORT,
             rules: readFileSync('firestore.rules', 'utf8')
         }
     })
@@ -80,7 +87,7 @@ after(async () => {
 })
 
 function profile(actor, target) {
-    const db = env.authenticatedContext(actor).firestore()
+    const db = env.authenticatedContext(actor, { email_verified: true }).firestore()
     return doc(db, 'users', target)
 }
 
@@ -239,7 +246,7 @@ test('20 - Deactivated volunteer loses mission access', async () => {
         })
     )
 
-    const db = env.authenticatedContext('volunteer1').firestore()
+    const db = env.authenticatedContext('volunteer1', { email_verified: true }).firestore()
 
     await assertFails(
         getDoc(doc(db, 'tasks', 'testMission'))
@@ -351,7 +358,7 @@ test('29 - Pending applicant cannot access missions', async () => {
 
     const db = env.authenticatedContext(
         'applicant1'
-    ).firestore()
+    , { email_verified: true }).firestore()
 
     await assertFails(
         getDoc(doc(db, 'tasks', 'testMission'))

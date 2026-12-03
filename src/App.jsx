@@ -16,6 +16,7 @@ import { auth, db } from './firebase'
 
 import Login from './components/Login'
 import AccountStatus from './components/Accountstatus'
+import EmailVerification from './components/EmailVerification'
 import VolunteerDashboard from './pages/VolunteerDashboard'
 import ExecutiveDashboard from './pages/ExecutiveDashboard'
 
@@ -31,6 +32,8 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const [verifiedUserId, setVerifiedUserId] = useState(null)
+
   const [accountStatus, setAccountStatus] = useState('loading')
 
   const [volunteerTasks, setVolunteerTasks] = useState([])
@@ -39,7 +42,12 @@ export default function App() {
   const userId = user?.uid
   const role = profile?.role
 
+  const emailVerified =
+    Boolean(userId) &&
+    verifiedUserId === userId
+
   const active =
+    emailVerified &&
     accountStatus === 'active' &&
     profile?.active === true
 
@@ -66,6 +74,13 @@ export default function App() {
         setProfile(null)
         setAccountStatus('loading')
         setUser(currentUser)
+
+        setVerifiedUserId(
+          currentUser?.emailVerified
+            ? currentUser.uid
+            : null
+        )
+
         setVolunteerTasks([])
         setVolunteerTasksError('')
 
@@ -90,8 +105,9 @@ export default function App() {
               return
             }
 
-            // Do not treat an unconfirmed cached profile
-            // as proof of current account permissions.
+            // Cached permissions are not sufficient
+            // to authorize dashboard access.
+
             if (
               snapshot.metadata.fromCache ||
               snapshot.metadata.hasPendingWrites
@@ -249,6 +265,25 @@ export default function App() {
 
   if (!user) {
     return <Login />
+  }
+
+  // EMAIL VERIFICATION GATE
+
+  if (!emailVerified) {
+    return (
+      <EmailVerification
+        key={userId}
+        user={user}
+        onVerified={uid => {
+          if (
+            auth.currentUser?.uid === uid &&
+            auth.currentUser.emailVerified
+          ) {
+            setVerifiedUserId(uid)
+          }
+        }}
+      />
+    )
   }
 
   // WAITING FOR SERVER-CONFIRMED PERMISSIONS

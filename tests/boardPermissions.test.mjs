@@ -138,7 +138,7 @@ after(async () => {
 // HELPERS
 
 function actorDb(actor) {
-    return env.authenticatedContext(actor).firestore()
+    return env.authenticatedContext(actor, { email_verified: true }).firestore()
 }
 
 function profile(actor, target) {
@@ -399,4 +399,65 @@ test('23 - Inactive board cannot read activity history', async () => {
             collection(actorDb('inactiveBoard'), 'activity')
         )
     )
+})
+
+// D — EMAIL VERIFICATION ENFORCEMENT
+function unverifiedDb(uid, claims = { email_verified: false }) {
+    return env.authenticatedContext(uid, claims).firestore()
+}
+
+for (const uid of ['executive1', 'board1', 'volunteer1']) {
+    test(`Unverified active ${uid} cannot read missions`, async () => {
+        await assertFails(getDoc(doc(unverifiedDb(uid), 'tasks', 'testMission')))
+    })
+}
+
+test('Missing email verification claim denies mission access', async () => {
+    await assertFails(getDoc(doc(unverifiedDb('volunteer1', {}), 'tasks', 'testMission')))
+})
+
+test('Unverified executive cannot approve applicants', async () => {
+    await assertFails(updateDoc(doc(unverifiedDb('executive1'), 'users', 'applicant1'), {
+        active: true, pendingApproval: false
+    }))
+})
+
+test('Unverified board cannot create missions', async () => {
+    await assertFails(setDoc(doc(unverifiedDb('board1'), 'tasks', 'newMission'), missionData()))
+})
+
+test('Unverified board cannot edit missions', async () => {
+    await assertFails(updateDoc(doc(unverifiedDb('board1'), 'tasks', 'testMission'), { title: 'Denied' }))
+})
+
+test('Unverified board cannot read crew directory', async () => {
+    await assertFails(getDocs(collection(unverifiedDb('board1'), 'users')))
+})
+
+test('Unverified executive cannot read activity', async () => {
+    await assertFails(getDocs(collection(unverifiedDb('executive1'), 'activity')))
+})
+
+test('Unverified user can read own profile', async () => {
+    await assertSucceeds(getDoc(doc(unverifiedDb('volunteer1'), 'users', 'volunteer1')))
+})
+
+test('Unverified new user can create restricted pending profile', async () => {
+    await assertSucceeds(setDoc(doc(unverifiedDb('newApplicant'), 'users', 'newApplicant'), {
+        displayName: 'New Applicant', role: 'volunteer', active: false, pendingApproval: true
+    }))
+})
+
+test('Unverified new user cannot register as active', async () => {
+    await assertFails(setDoc(doc(unverifiedDb('newApplicant'), 'users', 'newApplicant'), {
+        displayName: 'New Applicant', role: 'volunteer', active: true, pendingApproval: false
+    }))
+})
+
+test('Verified pending applicant still cannot read missions', async () => {
+    await assertFails(getDoc(mission('applicant1')))
+})
+
+test('Verified active volunteer can read missions', async () => {
+    await assertSucceeds(getDoc(mission('volunteer1')))
 })
