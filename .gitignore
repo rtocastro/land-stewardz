@@ -31,3 +31,6 @@ dist-ssr
 firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*
+
+# Local Firebase emulator exports
+firebase-export-*/
