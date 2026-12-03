@@ -329,7 +329,9 @@ export default function ExecutiveDashboard({ profile }) {
                         <QuickThemeSwitcher />
 
                         <span className="role-tag">
-                            EXECUTIVE ACCESS
+                            {profile.role === 'executive'
+                                ? 'EXECUTIVE ACCESS'
+                                : 'BOARD ACCESS'}
                         </span>
                     </div>
                 </header>
@@ -480,7 +482,10 @@ export default function ExecutiveDashboard({ profile }) {
                         </section>
 
                     ) : (
-                        <CrewPage crew={crew} />
+                        <CrewPage
+                            crew={crew}
+                            profile={profile}
+                        />
                     )
                 ) : activePage === 'Settings' ? (
                     <section className="settings-page">
