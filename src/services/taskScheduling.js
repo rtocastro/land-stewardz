@@ -10,6 +10,15 @@ import {
 import { db } from '../firebase'
 import { getNextAvailableAt } from './taskRecurrence'
 
+function isSchedulableMission(task) {
+    return (
+        task.active === true &&
+        task.status === 'completed' &&
+        Boolean(task.completedAt) &&
+        ['daily', 'rolling'].includes(task.recurrence?.type)
+    )
+}
+
 export async function scheduleCompletedTask(taskId) {
     const taskRef = doc(db, 'tasks', taskId)
 
@@ -20,26 +29,18 @@ export async function scheduleCompletedTask(taskId) {
 
         const task = snapshot.data()
 
-        if (
-            task.active !== true ||
-            task.status !== 'completed' ||
-            !task.completedAt
-        ) {
+        if (!isSchedulableMission(task)) {
             return false
         }
 
         const nextAvailableAt = getExpectedTimestamp(task)
 
-        if (
-            task.nextAvailableAt === null &&
-            nextAvailableAt === null
-        ) {
+        if (!nextAvailableAt) {
             return false
         }
 
         if (
-            task.nextAvailableAt &&
-            nextAvailableAt &&
+            typeof task.nextAvailableAt?.isEqual === 'function' &&
             task.nextAvailableAt.isEqual(nextAvailableAt)
         ) {
             return false
@@ -64,31 +65,15 @@ export async function resetRecurringTask(taskId) {
 
         const task = snapshot.data()
 
-        // Never reset inactive or unfinished missions.
+        if (!isSchedulableMission(task)) {
+            return false
+        }
+
         if (
-            task.active !== true ||
-            task.status !== 'completed'
+            typeof task.nextAvailableAt?.toMillis !== 'function'
         ) {
             return false
         }
-
-        // Only recurring missions qualify.
-        if (
-            !['daily', 'rolling'].includes(
-                task.recurrence?.type
-            )
-        ) {
-            return false
-        }
-
-        // Confirm that a reset timestamp exists.
-        if (!task.nextAvailableAt?.toMillis) {
-            return false
-        }
-
-        // Recalculate the expected schedule to avoid
-        // resetting from an outdated recurrence setting.
-        if (!task.completedAt) return false
 
         const expected = getExpectedTimestamp(task)
 
@@ -99,7 +84,6 @@ export async function resetRecurringTask(taskId) {
             return false
         }
 
-        // Check whether the reset is due.
         if (
             task.nextAvailableAt.toMillis() > Date.now()
         ) {
@@ -120,11 +104,12 @@ export async function resetRecurringTask(taskId) {
     })
 }
 
-
 function getExpectedTimestamp(task) {
-    if (!task.completedAt) return null
+    if (!isSchedulableMission(task)) {
+        return null
+    }
 
-    if (task.recurrence?.type === 'rolling') {
+    if (task.recurrence.type === 'rolling') {
         const hours = Number(
             task.recurrence.repeatEveryHours
         )
@@ -149,21 +134,15 @@ function getExpectedTimestamp(task) {
         : null
 }
 
-
-
 export function needsScheduleUpdate(task) {
-    if (
-        task.active !== true ||
-        task.status !== 'completed' ||
-        !task.completedAt
-    ) {
+    if (!isSchedulableMission(task)) {
         return false
     }
 
     const expected = getExpectedTimestamp(task)
 
     if (!expected) {
-        return task.nextAvailableAt !== null
+        return false
     }
 
     if (
@@ -175,25 +154,11 @@ export function needsScheduleUpdate(task) {
     return !task.nextAvailableAt.isEqual(expected)
 }
 
-
-
 export function isRecurringTaskDue(
     task,
     now = Date.now()
 ) {
-    if (
-        task.active !== true ||
-        task.status !== 'completed' ||
-        !task.completedAt
-    ) {
-        return false
-    }
-
-    if (
-        !['daily', 'rolling'].includes(
-            task.recurrence?.type
-        )
-    ) {
+    if (!isSchedulableMission(task)) {
         return false
     }
 
@@ -203,10 +168,14 @@ export function isRecurringTaskDue(
         return false
     }
 
-    if (needsScheduleUpdate(task)) {
+    const expected = getExpectedTimestamp(task)
+
+    if (
+        !expected ||
+        !expected.isEqual(task.nextAvailableAt)
+    ) {
         return false
     }
 
     return task.nextAvailableAt.toMillis() <= now
 }
-

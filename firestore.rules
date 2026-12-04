@@ -21,7 +21,9 @@ function verifiedEmail() {
 function activeUser() {
   return verifiedEmail()
     && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-    && userProfile().data.active == true;
+    && userProfile().data.active == true
+    && userProfile().data.get('pendingApproval', false) == false
+    && userProfile().data.role in ['executive', 'board', 'volunteer'];
 }
 
     function hasRole(role) {
@@ -34,7 +36,7 @@ function activeUser() {
     }
 
     function isCoordinator() {
-      return isExecutive() || hasRole('board');
+      return activeUser() && userProfile().data.role in ['executive', 'board'];
     }
 
     function validActivity(taskId, action) {
@@ -137,7 +139,55 @@ match /users/{userId} {
     match /tasks/{taskId} {
       allow read: if activeUser();
 
-      allow create, delete: if isCoordinator();
+      allow create: if isCoordinator() && validNewMission();
+      allow delete: if false;
+
+      function validRecurrence(r) {
+        return r is map
+          && r.keys().hasAll(['type','repeatEveryHours','resetTime','resetHour','resetMinute','timezone'])
+          && r.keys().hasOnly(['type','repeatEveryHours','resetTime','resetHour','resetMinute','timezone'])
+          && r.timezone == 'America/Los_Angeles'
+          && ((r.type == 'none' && r.repeatEveryHours == null
+                && r.resetTime == null && r.resetHour == null && r.resetMinute == null)
+            || (r.type == 'rolling' && r.repeatEveryHours is int
+                && r.repeatEveryHours >= 1 && r.repeatEveryHours <= 8760
+                && r.resetTime == null && r.resetHour == null && r.resetMinute == null)
+            || (r.type == 'daily' && r.repeatEveryHours == null
+                && r.resetHour is int && r.resetHour >= 3 && r.resetHour <= 23
+                && r.resetMinute is int && r.resetMinute >= 0 && r.resetMinute <= 59
+                && r.resetTime is string
+                && r.resetTime == (r.resetHour < 10 ? '0' : '') + string(r.resetHour)
+                   + ':' + (r.resetMinute < 10 ? '0' : '') + string(r.resetMinute)));
+      }
+
+      function validDetails(d) {
+        return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+          && d.title.matches('.*[^\\s].*')
+          && d.category in ['Watering','Animal Care','Gardening','Composting','Maintenance','Creative / Administrative','Other']
+          && d.instructions is string && d.instructions.size() <= 2000
+          && d.difficulty in ['light','moderate','heavy']
+          && d.estimatedMinutes is int && d.estimatedMinutes >= 1 && d.estimatedMinutes <= 1440
+          && validRecurrence(d.recurrence);
+      }
+
+      function validNewMission() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['title','category','instructions','difficulty','estimatedMinutes','recurrence','updatedAt','createdAt','createdBy','status','assignedTo','active'])
+          && validDetails(d) && d.active == true && d.status == 'available'
+          && d.assignedTo == null && d.createdBy == request.auth.uid
+          && d.createdAt == request.time && d.updatedAt == request.time;
+      }
+
+      function coordinatorEdit() {
+        let d = request.resource.data;
+        let changed = d.diff(resource.data).affectedKeys();
+        return d.updatedAt == request.time && (
+          (changed.hasOnly(['active','updatedAt']) && d.active is bool)
+          || (resource.data.active == true
+              && changed.hasOnly(['title','category','instructions','difficulty','estimatedMinutes','recurrence','updatedAt','nextAvailableAt'])
+              && !('nextAvailableAt' in d) && validDetails(d))
+        );
+      }
 
       function ownsMission() {
         return resource.data.active == true
@@ -395,16 +445,28 @@ function isRecurringReset() {
 
 
 
-allow update: if isCoordinator() || (
-  activeUser() && (
-    isClaiming()
-    || isCompleting()
-    || isReleasing()
-    || isSchedulingRollingMission()
-    || isSchedulingDailyMission()
-    || isRecurringReset()
-  )
-);
+function validMissionUpdate() {
+  let before = resource.data.status;
+  let after = request.resource.data.status;
+  return before == after
+    ? (before == 'completed'
+        && request.resource.data.get('nextAvailableAt', null) is timestamp
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny(['nextAvailableAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextAvailableAt','updatedAt'])
+        ? (resource.data.recurrence.type == 'rolling'
+            ? isSchedulingRollingMission()
+            : resource.data.recurrence.type == 'daily' && isSchedulingDailyMission())
+        : userProfile().data.role in ['executive','board'] && coordinatorEdit())
+    : (before == 'available' && after == 'in-progress'
+        ? isClaiming()
+        : before == 'in-progress' && after == 'completed'
+          ? isCompleting()
+          : before == 'in-progress' && after == 'available'
+            ? isReleasing()
+            : before == 'completed' && after == 'available' && isRecurringReset());
+}
+
+allow update: if activeUser() && validMissionUpdate();
 
 
 

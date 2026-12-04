@@ -75,8 +75,24 @@ export default function AddTaskModal({ onClose, task = null }) {
             const estimatedMinutes = Number(form.estimatedMinutes)
             const repeatEveryHours = Number(form.repeatEveryHours)
 
-            if (!title) {
-                throw new Error('Enter a task title.')
+            if (!title || title.length > 120) {
+                throw new Error('Enter a task title of 1–120 characters.')
+            }
+
+            if (form.instructions.trim().length > 2000) {
+                throw new Error('Instructions must be 2,000 characters or fewer.')
+            }
+
+            if (!['Watering', 'Animal Care', 'Gardening', 'Composting', 'Maintenance', 'Creative / Administrative', 'Other'].includes(form.category)) {
+                throw new Error('Choose a valid category.')
+            }
+
+            if (!['light', 'moderate', 'heavy'].includes(form.difficulty)) {
+                throw new Error('Choose a valid physical effort.')
+            }
+
+            if (!['none', 'daily', 'rolling'].includes(form.recurrenceType)) {
+                throw new Error('Choose a valid repeat schedule.')
             }
 
             if (
@@ -91,10 +107,11 @@ export default function AddTaskModal({ onClose, task = null }) {
                 form.recurrenceType === 'rolling' &&
                 (
                     !Number.isInteger(repeatEveryHours) ||
-                    repeatEveryHours < 1
+                    repeatEveryHours < 1 ||
+                    repeatEveryHours > 8760
                 )
             ) {
-                throw new Error('Enter a valid repeat interval.')
+                throw new Error('Enter a whole number between 1 and 8,760 hours.')
             }
 
 
@@ -166,7 +183,7 @@ export default function AddTaskModal({ onClose, task = null }) {
 
             onClose()
         } catch (err) {
-            console.error('Unable to save task:', err)
+            if (err.code) console.error('Unable to save task:', err)
             setError(err.message || 'Unable to save task.')
         } finally {
             setSaving(false)
@@ -262,6 +279,7 @@ export default function AddTaskModal({ onClose, task = null }) {
                                 name="estimatedMinutes"
                                 min="1"
                                 max="1440"
+                                step="1"
                                 value={form.estimatedMinutes}
                                 onChange={updateField}
                                 required
@@ -312,10 +330,13 @@ export default function AddTaskModal({ onClose, task = null }) {
                                 type="number"
                                 name="repeatEveryHours"
                                 min="1"
+                                max="8760"
+                                step="1"
                                 value={form.repeatEveryHours}
                                 onChange={updateField}
                                 required
                             />
+                            <small>Whole hours: 1–8,760 (up to 365 days).</small>
                         </>
                     )}
 

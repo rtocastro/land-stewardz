@@ -158,13 +158,16 @@ function missionData(overrides = {}) {
         title: 'Security Test Mission',
         category: 'Gardening',
         instructions: 'Testing board permissions.',
-        difficulty: 'Easy',
-        duration: 10,
+        difficulty: 'light',
+        estimatedMinutes: 10,
+        createdBy: 'board1',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
         active: true,
         status: 'available',
         assignedTo: null,
         recurrence: {
-            type: 'none'
+            type: 'none', repeatEveryHours: null, resetTime: null, resetHour: null, resetMinute: null, timezone: 'America/Los_Angeles'
         },
         ...overrides
     }
@@ -372,7 +375,7 @@ test('20 - Inactive board cannot create missions', async () => {
     await assertFails(
         setDoc(
             mission('inactiveBoard', 'unauthorizedMission'),
-            missionData()
+            missionData({ createdBy: 'inactiveBoard' })
         )
     )
 })
@@ -380,7 +383,7 @@ test('20 - Inactive board cannot create missions', async () => {
 test('21 - Inactive board cannot edit missions', async () => {
     await assertFails(
         updateDoc(mission('inactiveBoard'), {
-            title: 'Unauthorized Mission Edit'
+            title: 'Unauthorized Mission Edit', updatedAt: serverTimestamp()
         })
     )
 })
@@ -427,7 +430,7 @@ test('Unverified board cannot create missions', async () => {
 })
 
 test('Unverified board cannot edit missions', async () => {
-    await assertFails(updateDoc(doc(unverifiedDb('board1'), 'tasks', 'testMission'), { title: 'Denied' }))
+    await assertFails(updateDoc(doc(unverifiedDb('board1'), 'tasks', 'testMission'), { title: 'Denied', updatedAt: serverTimestamp() }))
 })
 
 test('Unverified board cannot read crew directory', async () => {
