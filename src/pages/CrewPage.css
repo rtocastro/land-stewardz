@@ -8,3 +8,5 @@
 @media(max-width:768px){.crew-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.crew-stat{padding:14px}.crew-member{gap:10px;padding:12px}.crew-status{padding:5px 7px}}
 @media(max-width:600px){.crew-member{display:grid;grid-template-columns:46px minmax(0,1fr) auto}.crew-edit-button{grid-column:2/-1}.crew-review-banner button{width:100%}}
 @media(max-width:480px){.crew-filters{gap:10px}.crew-filter-field input,.crew-filter-field select{font-size:16px}}
+
+.crew-directory-heading h3:focus { outline: 3px solid var(--theme-focus); outline-offset: 3px; }

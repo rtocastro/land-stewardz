@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
     LayoutDashboard,
     ClipboardList,
@@ -32,6 +32,7 @@ import {
 import ThemeSwitcher from '../components/ThemeSwitcher'
 import QuickThemeSwitcher from '../components/QuickThemeSwitcher'
 
+import useAccessibleDialog from '../hooks/useAccessibleDialog'
 import './ExecutiveDashboard.css'
 
 
@@ -61,6 +62,27 @@ export default function ExecutiveDashboard({ profile }) {
     const [crewLoading, setCrewLoading] = useState(true)
     const [crewError, setCrewError] = useState('')
 
+
+    const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 700px)').matches)
+    const pageHeading = useRef(null)
+    const navigationOpen = mobile && menuOpen && !volunteerPreview
+    const navigationRef = useAccessibleDialog({ enabled: navigationOpen, onClose: () => setMenuOpen(false) })
+
+    useEffect(() => {
+        const query = window.matchMedia('(max-width: 700px)')
+        function sync() {
+            setMobile(query.matches)
+            setMenuOpen(false)
+        }
+        query.addEventListener('change', sync)
+        return () => query.removeEventListener('change', sync)
+    }, [])
+
+    function navigate(label) {
+        setActivePage(label)
+        setMenuOpen(false)
+        requestAnimationFrame(() => pageHeading.current?.focus())
+    }
 
     function openAddTask() {
         setEditingTask(null)
@@ -240,7 +262,10 @@ export default function ExecutiveDashboard({ profile }) {
             <VolunteerDashboard
                 profile={profile}
                 tasks={tasks}
-                onBack={() => setVolunteerPreview(false)}
+                onBack={() => {
+                    setVolunteerPreview(false)
+                    requestAnimationFrame(() => pageHeading.current?.focus())
+                }}
                 onSignOut={handleSignOut}
             />
         )
@@ -249,7 +274,9 @@ export default function ExecutiveDashboard({ profile }) {
 
     return (
         <div className="stewardz-app">
-            <aside className={`stewardz-sidebar ${menuOpen ? 'open' : ''}`}>
+            <div className="sidebar-shell" ref={navigationRef} role={navigationOpen ? 'dialog' : undefined} aria-modal={navigationOpen ? true : undefined} aria-label={navigationOpen ? 'Main navigation' : undefined} tabIndex={navigationOpen ? -1 : undefined}>
+            <aside id="stewardz-navigation" inert={mobile && !navigationOpen} className={`stewardz-sidebar ${navigationOpen ? 'open' : ''}`}>
+                {navigationOpen && <button type="button" className="sidebar-close-button" data-dialog-initial-focus aria-label="Close navigation" onClick={() => setMenuOpen(false)}><X size={22} /></button>}
                 <div className="sidebar-brand">
                     <span>SUNBREWED HOMESTEAD</span>
                     <h1>LAND<br />STEWARDZ!</h1>
@@ -263,10 +290,9 @@ export default function ExecutiveDashboard({ profile }) {
                             key={label}
                             className={`nav-link ${activePage === label ? 'active' : ''
                                 }`}
-                            onClick={() => {
-                                setActivePage(label)
-                                setMenuOpen(false)
-                            }}
+                            type="button"
+                            aria-current={activePage === label ? 'page' : undefined}
+                            onClick={() => navigate(label)}
                         >
                             <Icon size={19} />
                             {label}
@@ -280,6 +306,7 @@ export default function ExecutiveDashboard({ profile }) {
                         onClick={() => {
                             setVolunteerPreview(true)
                             setMenuOpen(false)
+                            requestAnimationFrame(() => document.querySelector('.volunteer-header-actions > button:first-of-type')?.focus())
                         }}
                     >
                         <Sprout size={19} />
@@ -300,18 +327,18 @@ export default function ExecutiveDashboard({ profile }) {
                 </div>
             </aside>
 
-            {menuOpen && (
-                <button
-                    className="sidebar-backdrop"
-                    aria-label="Close navigation"
-                    onClick={() => setMenuOpen(false)}
-                />
+            {navigationOpen && (
+                <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} />
             )}
+            </div>
 
             <main className="stewardz-main">
                 <header className="dashboard-topbar">
                     <button
                         className="mobile-menu-button"
+                        type="button"
+                        aria-controls="stewardz-navigation"
+                        aria-expanded={navigationOpen}
                         onClick={() => setMenuOpen(!menuOpen)}
                         aria-label={menuOpen ? 'Close menu' : 'Open menu'}
                     >
@@ -322,7 +349,7 @@ export default function ExecutiveDashboard({ profile }) {
                         <span className="dashboard-eyebrow">
                             THE HOMESTEAD CONTROL ROOM
                         </span>
-                        <h2>{activePage.toUpperCase()}</h2>
+                        <h2 ref={pageHeading} tabIndex={-1}>{activePage.toUpperCase()}</h2>
                     </div>
 
                     <div className="dashboard-topbar-actions">

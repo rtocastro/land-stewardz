@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Users,
   UserCheck,
@@ -29,6 +29,16 @@ export default function CrewPage({
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [editing, setEditing] = useState(null)
+
+  const directoryHeading = useRef(null)
+  function closeEditor(saved = false) {
+    setEditing(null)
+    requestAnimationFrame(() => {
+      if (saved || document.activeElement === document.body) {
+        directoryHeading.current?.focus()
+      }
+    })
+  }
 
   const uid = auth.currentUser?.uid
 
@@ -154,7 +164,7 @@ export default function CrewPage({
       <section className="crew-directory">
 
         <div className="crew-directory-heading">
-          <h3>CREW DIRECTORY</h3>
+          <h3 ref={directoryHeading} tabIndex={-1}>CREW DIRECTORY</h3>
 
           <span>
             {sorted.length} OF {crew.length} MEMBERS
@@ -301,7 +311,7 @@ export default function CrewPage({
         <EditCrewModal
           key={editing.id}
           member={editing}
-          onClose={() => setEditing(null)}
+          onClose={closeEditor}
         />
       )}
 

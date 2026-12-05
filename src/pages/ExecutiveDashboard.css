@@ -575,3 +575,14 @@
         justify-content: flex-end;
     }
 }
+/* Accessible mobile navigation */
+.sidebar-shell { display: contents; }
+.sidebar-close-button { display: none; }
+.dashboard-topbar h2:focus { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+@media (max-width: 700px) {
+  .stewardz-sidebar:not(.open) { visibility: hidden; }
+  .stewardz-sidebar.open { visibility: visible; }
+  .sidebar-close-button { display: grid; place-items: center; align-self: flex-end; margin: 12px 12px 0; min-width: 44px; min-height: 44px; background: var(--sun-yellow); color: var(--punk-black); border: 2px solid var(--punk-black); cursor: pointer; }
+  .sidebar-close-button:focus-visible { outline: 3px solid var(--sun-yellow); outline-offset: 3px; }
+  .mobile-menu-button { min-width: 44px; min-height: 44px; }
+}

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import useAccessibleDialog from '../hooks/useAccessibleDialog'
 import {
     Droplets,
     Egg,
@@ -66,6 +67,45 @@ export default function VolunteerDashboard({
     const [claiming, setClaiming] = useState(false)
     const [claimError, setClaimError] = useState('')
     const [missionAction, setMissionAction] = useState(null)
+    const actionPending = useRef(false)
+    const returnFocus = useRef(null)
+    const myMissionsHeading = useRef(null)
+    const availableHeading = useRef(null)
+    const busy = claiming || Boolean(missionAction)
+
+    function openBriefing(task, event) {
+        returnFocus.current = { opener: event.currentTarget, destination: null,
+            fallback: task.status === 'in-progress' ? myMissionsHeading : availableHeading }
+        setClaimError('')
+        setSelectedTask(task)
+    }
+
+    function closeBriefing() {
+        if (!actionPending.current) setSelectedTask(null)
+    }
+
+    useLayoutEffect(() => {
+        if (selectedTask || !returnFocus.current) return
+        const { opener, destination, fallback } = returnFocus.current
+        returnFocus.current = null
+        // Wait until dialog cleanup and the browser's inert-state update finish.
+        let retryFrame
+        const restoreFocus = () => {
+            const target = destination?.current ||
+                (opener?.isConnected ? opener : fallback.current)
+            target?.focus()
+            return document.activeElement === target
+        }
+        const frame = requestAnimationFrame(() => {
+            if (!restoreFocus()) {
+                retryFrame = requestAnimationFrame(restoreFocus)
+            }
+        })
+        return () => {
+            cancelAnimationFrame(frame)
+            if (retryFrame !== undefined) cancelAnimationFrame(retryFrame)
+        }
+    }, [selectedTask])
 
     const availableTasks = tasks
         .filter(task => task.active === true && task.status === 'available')
@@ -178,13 +218,16 @@ export default function VolunteerDashboard({
 
 
     async function handleClaimTask() {
-        if (!selectedTask || claiming) return
+        if (!selectedTask || actionPending.current) return
+
+        actionPending.current = true
 
         setClaiming(true)
         setClaimError('')
 
         try {
             await claimTask(selectedTask.id)
+            returnFocus.current.destination = myMissionsHeading
             setSelectedTask(null)
         } catch (error) {
             console.error('Claim failed:', error)
@@ -192,13 +235,14 @@ export default function VolunteerDashboard({
                 error.message || 'Unable to claim this mission.'
             )
         } finally {
+            actionPending.current = false
             setClaiming(false)
         }
     }
 
 
     async function handleMissionAction(action) {
-        if (!selectedTask || missionAction || claiming) return
+        if (!selectedTask || actionPending.current) return
 
         const completing = action === 'complete'
 
@@ -210,6 +254,7 @@ export default function VolunteerDashboard({
 
         if (!confirmed) return
 
+        actionPending.current = true
         setMissionAction(action)
         setClaimError('')
 
@@ -220,6 +265,7 @@ export default function VolunteerDashboard({
                 await releaseTask(selectedTask.id)
             }
 
+            returnFocus.current.destination = completing ? myMissionsHeading : availableHeading
             setSelectedTask(null)
         } catch (error) {
             console.error('Mission action failed:', error)
@@ -227,6 +273,7 @@ export default function VolunteerDashboard({
                 error.message || 'Unable to update this mission.'
             )
         } finally {
+            actionPending.current = false
             setMissionAction(null)
         }
     }
@@ -274,7 +321,7 @@ export default function VolunteerDashboard({
                     <div className="volunteer-board-heading">
                         <div>
                             <span>YOUR PERSONAL TASK BOARD</span>
-                            <h3 id="my-missions-title">MY MISSIONS</h3>
+                            <h3 id="my-missions-title" ref={myMissionsHeading} tabIndex={-1}>MY MISSIONS</h3>
                         </div>
 
                         <strong>
@@ -328,10 +375,7 @@ export default function VolunteerDashboard({
                                         <button
                                             type="button"
                                             className="volunteer-view-button"
-                                            onClick={() => {
-                                                setClaimError('')
-                                                setSelectedTask(task)
-                                            }}
+                                            onClick={event => openBriefing(task, event)}
                                         >
                                             VIEW MY MISSION
                                         </button>
@@ -347,7 +391,7 @@ export default function VolunteerDashboard({
                     <div className="volunteer-board-heading">
                         <div>
                             <span>THE DAILY GRIND</span>
-                            <h3 id="volunteer-board-title">AVAILABLE MISSIONS</h3>
+                            <h3 id="volunteer-board-title" ref={availableHeading} tabIndex={-1}>AVAILABLE MISSIONS</h3>
                         </div>
                         <strong>{availableTasks.length} AVAILABLE</strong>
                     </div>
@@ -403,7 +447,7 @@ export default function VolunteerDashboard({
                                         <button
                                             type="button"
                                             className="volunteer-view-button"
-                                            onClick={() => setSelectedTask(task)}
+                                            onClick={event => openBriefing(task, event)}
                                         >
                                             VIEW MISSION
                                         </button>
@@ -489,22 +533,14 @@ export default function VolunteerDashboard({
 
             {selectedTask && (
 
-                <div
-                    className="volunteer-modal-backdrop"
-                    onMouseDown={() => setSelectedTask(null)}
-                >
-                    <section
-                        className="volunteer-detail-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="volunteer-detail-title"
-                        onMouseDown={event => event.stopPropagation()}
-                    >
+                <MissionBriefing onClose={closeBriefing} busy={busy}>
                         <div className="volunteer-detail-heading">
                             <span>MISSION BRIEFING</span>
                             <button
                                 type="button"
-                                onClick={() => setSelectedTask(null)}
+                                onClick={closeBriefing}
+                                disabled={busy}
+                                data-dialog-initial-focus
                                 aria-label="Close mission details"
                             >
                                 ×
@@ -599,9 +635,33 @@ export default function VolunteerDashboard({
                         )}
 
 
-                    </section>
-                </div>
+                </MissionBriefing>
             )}
         </main>
+    )
+}
+
+
+function MissionBriefing({ onClose, busy, children }) {
+    const dialogRef = useAccessibleDialog({ onClose, canClose: !busy })
+
+    useLayoutEffect(() => {
+        if (busy) dialogRef.current?.focus({ preventScroll: true })
+    }, [busy, dialogRef])
+
+    return (
+        <div className="volunteer-modal-backdrop" onMouseDown={onClose}>
+            <section
+                ref={dialogRef}
+                tabIndex={-1}
+                className="volunteer-detail-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="volunteer-detail-title"
+                onMouseDown={event => event.stopPropagation()}
+            >
+                {children}
+            </section>
+        </div>
     )
 }

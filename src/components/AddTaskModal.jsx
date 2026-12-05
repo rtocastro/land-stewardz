@@ -10,6 +10,7 @@ import {
 
 import { X, Plus } from 'lucide-react'
 import { auth, db } from '../firebase'
+import useAccessibleDialog from '../hooks/useAccessibleDialog'
 import './AddTaskModal.css'
 
 
@@ -46,6 +47,11 @@ export default function AddTaskModal({ onClose, task = null }) {
     const [form, setForm] = useState(() => getInitialForm(task))
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
+    const dialogRef = useAccessibleDialog({ onClose, canClose: !saving })
+
+    function requestClose() {
+        if (!saving) onClose()
+    }
 
 
     function updateField(event) {
@@ -192,9 +198,11 @@ export default function AddTaskModal({ onClose, task = null }) {
 
 
     return (
-        <div className="modal-overlay" onMouseDown={onClose}>
+        <div className="modal-overlay" onMouseDown={requestClose}>
             <section
                 className="task-modal"
+                ref={dialogRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="add-task-title"
@@ -210,17 +218,19 @@ export default function AddTaskModal({ onClose, task = null }) {
 
                     <button
                         type="button"
-                        onClick={onClose}
-                        aria-label="Close add task form"
+                        onClick={requestClose}
+                        aria-label="Close mission form"
+                        disabled={saving}
                     >
                         <X />
                     </button>
                 </header>
 
-                <form onSubmit={handleSubmit} className="task-form">
+                <form onSubmit={handleSubmit} className="task-form" aria-busy={saving}>
                     <label htmlFor="task-title">Task name *</label>
                     <input
                         id="task-title"
+                        data-dialog-initial-focus
                         name="title"
                         value={form.title}
                         onChange={updateField}
@@ -348,7 +358,7 @@ export default function AddTaskModal({ onClose, task = null }) {
                         <button
                             type="button"
                             className="cancel-task"
-                            onClick={onClose}
+                            onClick={requestClose}
                             disabled={saving}
                         >
                             CANCEL

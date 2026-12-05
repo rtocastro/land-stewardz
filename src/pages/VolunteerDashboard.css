@@ -630,3 +630,16 @@
     transition: none;
   }
 }
+
+/* MISSION BRIEFING FOCUS AND PENDING ACTIONS */
+#my-missions-title:focus,
+#volunteer-board-title:focus,
+.volunteer-detail-modal:focus-visible {
+  outline: 3px solid var(--theme-focus);
+  outline-offset: 3px;
+}
+
+.volunteer-detail-heading button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
