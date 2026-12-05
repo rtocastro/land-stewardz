@@ -18,7 +18,7 @@ import {
 import { auth, db } from './firebase'
 
 import Login from './components/Login'
-import AccountStatus from './components/Accountstatus'
+import AccountStatus from './components/AccountStatus'
 import EmailVerification from './components/EmailVerification'
 
 
