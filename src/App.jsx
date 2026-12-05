@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useState } from 'react'
 
 import {
   onAuthStateChanged,
@@ -20,8 +20,31 @@ import { auth, db } from './firebase'
 import Login from './components/Login'
 import AccountStatus from './components/Accountstatus'
 import EmailVerification from './components/EmailVerification'
-import VolunteerDashboard from './pages/VolunteerDashboard'
-import ExecutiveDashboard from './pages/ExecutiveDashboard'
+
+
+
+const VolunteerDashboard = lazy(() => import('./pages/VolunteerDashboard'))
+const ExecutiveDashboard = lazy(() => import('./pages/ExecutiveDashboard'))
+
+class DashboardLoadBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(error) { console.error('Dashboard failed to load:', error) }
+  render() {
+    if (this.state.failed) return (
+      <main style={{ padding: '24px' }}>
+        <p role="alert">Unable to load this dashboard. Reload to try again.</p>
+        <button onClick={() => window.location.reload()}>Reload app</button>
+        <button onClick={() => signOut(auth)}>Sign out</button>
+      </main>
+    )
+    return this.props.children
+  }
+}
+
+function DashboardLoading() {
+  return <main style={{ padding: '24px' }}><p role="status">Loading your homestead dashboard...</p><button onClick={() => signOut(auth)}>Sign out</button></main>
+}
 
 const VALID_ROLES = [
   'executive',
@@ -557,10 +580,12 @@ export default function App() {
     profile.role === 'board'
   ) {
     return (
+      <DashboardLoadBoundary key={`${userId}-${profile.role}`}><Suspense fallback={<DashboardLoading />}>
       <ExecutiveDashboard
         key={`${userId}-${profile.role}`}
         profile={profile}
       />
+      </Suspense></DashboardLoadBoundary>
     )
   }
 
@@ -575,12 +600,14 @@ export default function App() {
           </p>
         )}
 
+        <DashboardLoadBoundary key={userId}><Suspense fallback={<DashboardLoading />}>
         <VolunteerDashboard
           key={userId}
           profile={profile}
           tasks={volunteerTasks}
           onSignOut={() => signOut(auth)}
         />
+        </Suspense></DashboardLoadBoundary>
       </>
     )
   }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
     LayoutDashboard,
     ClipboardList,
@@ -17,10 +17,10 @@ import { signOut } from 'firebase/auth'
 import { auth, db } from '../firebase'
 import { collection, onSnapshot } from 'firebase/firestore'
 import AddTaskModal from '../components/AddTaskModal'
-import TasksPage from './TasksPage'
-import VolunteerDashboard from './VolunteerDashboard'
-import ActivityPage from './ActivityPage'
-import CrewPage from './CrewPage'
+
+
+
+
 
 import RecurrenceIndicator from '../components/RecurrenceIndicator'
 import {
@@ -29,13 +29,31 @@ import {
     needsScheduleUpdate,
     isRecurringTaskDue
 } from '../services/taskScheduling'
-import ThemeSwitcher from '../components/ThemeSwitcher'
+
 import QuickThemeSwitcher from '../components/QuickThemeSwitcher'
 
 import useAccessibleDialog from '../hooks/useAccessibleDialog'
 import './ExecutiveDashboard.css'
 
 
+
+const TasksPage = lazy(() => import('./TasksPage'))
+
+const VolunteerDashboard = lazy(() => import('./VolunteerDashboard'))
+
+const ActivityPage = lazy(() => import('./ActivityPage'))
+
+const CrewPage = lazy(() => import('./CrewPage'))
+
+const ThemeSwitcher = lazy(() => import('../components/ThemeSwitcher'))
+
+function PreviewFocus() {
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => document.querySelector('.volunteer-header-actions > button:first-of-type')?.focus())
+        return () => cancelAnimationFrame(frame)
+    }, [])
+    return null
+}
 
 const navigation = [
     { label: 'Dashboard', icon: LayoutDashboard },
@@ -259,6 +277,7 @@ export default function ExecutiveDashboard({ profile }) {
 
     if (volunteerPreview) {
         return (
+            <Suspense fallback={<main style={{ padding: 24 }}><p role="status">Loading volunteer view...</p><button onClick={() => setVolunteerPreview(false)}>Back to dashboard</button></main>}>
             <VolunteerDashboard
                 profile={profile}
                 tasks={tasks}
@@ -268,6 +287,8 @@ export default function ExecutiveDashboard({ profile }) {
                 }}
                 onSignOut={handleSignOut}
             />
+            <PreviewFocus />
+            </Suspense>
         )
     }
 
@@ -363,6 +384,7 @@ export default function ExecutiveDashboard({ profile }) {
                     </div>
                 </header>
 
+                <Suspense fallback={<p role="status">Loading {activePage.toLowerCase()}...</p>}>
                 {activePage === 'Dashboard' ? (
                     <>
                         <section className="dashboard-welcome">
@@ -535,6 +557,7 @@ export default function ExecutiveDashboard({ profile }) {
                     </section>
                 )}
 
+                </Suspense>
             </main>
 
             {showAddTask && (

@@ -578,7 +578,7 @@
 /* Accessible mobile navigation */
 .sidebar-shell { display: contents; }
 .sidebar-close-button { display: none; }
-.dashboard-topbar h2:focus { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+.dashboard-topbar h2:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
 @media (max-width: 700px) {
   .stewardz-sidebar:not(.open) { visibility: hidden; }
   .stewardz-sidebar.open { visibility: visible; }
